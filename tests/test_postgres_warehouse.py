@@ -159,8 +159,9 @@ def test_postgres_warehouse_builds_core_gold_like_local(tmp_path, postgres_dsn):
             # FRED response plus the spec011 release/artifact tables.
             "bronze": 3,
             # Includes gold_incremental_checkpoint (spec003 Phase 3 checkpoint
-            # infra), mmkt_rate_snapshot (spec009), and Spec015 ECB FX output.
-            "gold": 59,
+            # infra), mmkt_rate_snapshot (spec009), Spec015 ECB FX output,
+            # equal-weight participation, and implied/realized volatility gap.
+            "gold": 61,
             "meta": 7,
             # Compact observations plus Spec015 immutable observation history,
             # four spec011 PIT tables, and four archive backfill staging tables.

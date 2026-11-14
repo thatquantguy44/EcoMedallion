@@ -3022,8 +3022,9 @@ class LocalWarehouse:
             "FROM gold_fred_latest_observation WHERE series_id = 'VIXCLS'"
         ).fetchall()]
         spy_vol_rows = [dict(row) for row in self.conn.execute(
-            "SELECT ticker, observation_date, window, realized_vol_pct "
-            "FROM gold_realized_volatility WHERE ticker = 'SPY' AND window = 21"
+            """SELECT ticker, observation_date, "window", realized_vol_pct
+               FROM gold_realized_volatility
+               WHERE ticker = 'SPY' AND "window" = 21"""
         ).fetchall()]
         self.conn.execute("DELETE FROM gold_implied_realized_vol_gap_daily")
         self._insert(
