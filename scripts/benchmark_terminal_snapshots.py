@@ -24,6 +24,52 @@ def save(path, value):
     path.chmod(0o600)
 
 
+def capture_inputs(connection, output_dir, dashboard_ids, board_ids, as_of):
+    """Keep Latest dashboard and captured as-of board inputs distinct."""
+    from fred_pipeline.benchmark_as_of import select_benchmark_vintages
+
+    if not connection.read_only:
+        raise ValueError("Terminal capture requires a read-only connection")
+    result = {}
+    for name, query, ids in (
+        (
+            "dashboard",
+            "SELECT series_id, observation_date, value, realtime_start, "
+            "is_missing, ingested_at FROM gold.fred_latest_observation "
+            "WHERE series_id=ANY(%s) ORDER BY series_id, observation_date",
+            dashboard_ids,
+        ),
+        (
+            "benchmark_board",
+            "SELECT source, series_id, observation_date, value, realtime_start, "
+            "is_missing, ingested_at FROM silver.fred_observation WHERE source='fred' AND "
+            "series_id=ANY(%s) ORDER BY series_id, observation_date, realtime_start",
+            board_ids,
+        ),
+    ):
+        path = output_dir / f"{name}.jsonl.gz"
+        digest, count = hashlib.sha256(), 0
+        with connection.cursor(
+            name="terminal_snapshot", row_factory=psycopg.rows.dict_row
+        ) as cursor:
+            cursor.itersize = 10_000
+            cursor.execute(query, (sorted(ids),))
+            rows = (
+                select_benchmark_vintages(cursor, as_of)
+                if name == "benchmark_board"
+                else cursor
+            )
+            with gzip.open(path, "wt") as handle:
+                for row in rows:
+                    encoded = json.dumps(row, sort_keys=True, default=str) + "\n"
+                    handle.write(encoded)
+                    digest.update(encoded.encode())
+                    count += 1
+        path.chmod(0o600)
+        result[name] = {"rows": count, "sha256": digest.hexdigest()}
+    return result
+
+
 def worker(args):
     import fred_pipeline
     from fred_pipeline.catalog_config import load_series_catalog
@@ -36,17 +82,22 @@ def worker(args):
     source = Path(os.environ["FRED_BENCHMARK_SOURCE"]).resolve()
     if not Path(fred_pipeline.__file__).resolve().is_relative_to(source / "src"):
         raise RuntimeError("Worker imported the wrong source export")
-    with gzip.open(args.input, "rt") as handle:
-        rows = [json.loads(line) for line in handle]
+
+    def load(name):
+        with gzip.open(args.input / f"{name}.jsonl.gz", "rt") as handle:
+            return [json.loads(line) for line in handle]
+
+    dashboard_rows = load("dashboard")
+    board_rows = load("benchmark_board")
     catalog = load_series_catalog(str(source / "config/series_catalog.yml"))
     board = load_benchmark_board(str(source / "config/benchmark_rates.yml"))
     report = {}
     for name, call in (
-        ("dashboard", lambda: compute_macro_dashboard(rows, catalog)),
+        ("dashboard", lambda: compute_macro_dashboard(dashboard_rows, catalog)),
         (
             "benchmark_board",
             lambda: compute_benchmark_rate_board(
-                rows, board, as_of=date.fromisoformat(args.as_of)
+                board_rows, board, as_of=date.fromisoformat(args.as_of)
             ),
         ),
     ):
@@ -74,7 +125,7 @@ def run(args):
     args.output_dir.mkdir(parents=True)
     args.output_dir.chmod(0o700)
     sources = {}
-    ids = set()
+    dashboard_ids, board_ids = set(), set()
     for label, ref in (
         ("baseline", args.baseline_ref),
         ("candidate", args.candidate_ref),
@@ -83,15 +134,12 @@ def run(args):
         export_source(ref, sources[label])
         catalog = load_series_catalog(str(sources[label] / "config/series_catalog.yml"))
         board = load_benchmark_board(str(sources[label] / "config/benchmark_rates.yml"))
-        ids.update(entry.series_id for entry in catalog)
-        ids.update(rate.series_id for rate in board.rates)
-        ids.update(rate.benchmark for rate in board.rates if rate.benchmark)
+        dashboard_ids.update(entry.series_id for entry in catalog)
+        board_ids.update(rate.series_id for rate in board.rates)
+        board_ids.update(rate.benchmark for rate in board.rates if rate.benchmark)
     settings = resolve_postgres_settings(
         load_warehouse_config(environment="dev").backends["postgres"]
     )
-    input_path = args.output_dir / "input.jsonl.gz"
-    digest = hashlib.sha256()
-    count = 0
     with psycopg.connect(settings.dsn) as connection:
         connection.read_only = True
         connection.isolation_level = psycopg.IsolationLevel.REPEATABLE_READ
@@ -99,36 +147,25 @@ def run(args):
         snapshot = connection.execute(
             "SELECT txid_current_snapshot()::text"
         ).fetchone()[0]
-        with connection.cursor(
-            name="terminal_snapshot", row_factory=psycopg.rows.dict_row
-        ) as cursor:
-            cursor.itersize = 10_000
-            cursor.execute(
-                "SELECT source, series_id, observation_date, value, realtime_start, "
-                "is_missing, ingested_at FROM gold.fred_latest_observation "
-                "WHERE series_id=ANY(%s) ORDER BY series_id, observation_date",
-                (sorted(ids),),
-            )
-            with gzip.open(input_path, "wt") as handle:
-                for row in cursor:
-                    encoded = json.dumps(row, sort_keys=True, default=str) + "\n"
-                    handle.write(encoded)
-                    digest.update(encoded.encode())
-                    count += 1
-    input_path.chmod(0o600)
+        inputs = capture_inputs(
+            connection,
+            args.output_dir,
+            dashboard_ids,
+            board_ids,
+            date.fromisoformat(args.as_of),
+        )
     report = {
         "baseline_ref": args.baseline_ref,
         "candidate_ref": args.candidate_ref,
-        "configured_ids": len(ids),
-        "input_rows": count,
-        "input_sha256": digest.hexdigest(),
+        "configured_ids": len(dashboard_ids | board_ids),
+        "inputs": inputs,
         "snapshot": snapshot,
         "as_of": args.as_of,
         "samples": [],
     }
     save(args.output_dir / "results.json", report)
     print(
-        json.dumps({"event": "snapshot", "configured_ids": len(ids), "rows": count}),
+        json.dumps({"event": "snapshot", "inputs": inputs}),
         flush=True,
     )
     for repetition in range(args.repeats):
@@ -145,7 +182,7 @@ def run(args):
                 str(Path(__file__).resolve()),
                 "--worker",
                 "--input",
-                str(input_path),
+                str(args.output_dir),
                 "--worker-output",
                 str(output),
                 "--as-of",
