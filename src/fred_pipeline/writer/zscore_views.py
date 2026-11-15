@@ -18,7 +18,8 @@ Two Gold tables:
 
 from __future__ import annotations
 
-from bisect import bisect_right, insort
+from bisect import bisect_left, bisect_right, insort
+from math import isfinite
 from typing import Any
 
 # Observation-count windows for monthly FRED series: 1y / 3y / 5y / 10y.
@@ -54,8 +55,8 @@ def _rolling_stats(
     """Per observation: (change, pct_change, zscore, percentile) for *window*.
 
     Returns None for the first *window* rows where the window is not yet fully
-    populated.  Uses prefix sums for O(n) mean/variance; percentile is O(n×w)
-    via linear scan.
+    populated. Uses prefix sums for mean/variance and a sorted sliding window
+    for ranks. Prefix arithmetic is unchanged, including its rounding behavior.
 
     The rolling window for observation *i* covers values[i-w+1 .. i] (w values,
     including the current); the base for *change* is values[i-w] (the
@@ -68,6 +69,9 @@ def _rolling_stats(
         s[i + 1] = s[i] + v
         s2[i + 1] = s2[i] + v * v
 
+    # Non-finite input has no total ordering: retain the original comparison
+    # semantics for it rather than trusting bisect's ordering of NaNs.
+    ordered = sorted(values[:window]) if all(isfinite(v) for v in values) else None
     out: list[tuple | None] = []
     for i in range(n):
         if i < window:
@@ -81,8 +85,12 @@ def _rolling_stats(
         change = v - base
         pct_change = (change / base) if base != 0.0 else None
         zscore = ((v - mean) / std) if std > 1e-12 else None
-        window_vals = values[i + 1 - window : i + 1]
-        rank = sum(1 for x in window_vals if x <= v)
+        if ordered is None:
+            rank = sum(1 for x in values[i + 1 - window : i + 1] if x <= v)
+        else:
+            ordered.pop(bisect_left(ordered, base))
+            insort(ordered, v)
+            rank = bisect_right(ordered, v)
         percentile = rank / window * 100.0
         out.append((change, pct_change, zscore, percentile))
     return out
@@ -124,30 +132,7 @@ def compute_fred_series_zscore_rolling(
     stats.  Windows are observation counts, so for monthly FRED series
     window=12 ≈ 1 year, window=120 ≈ 10 years.
     """
-    by_series = _group_by_series(feature_transform_rows)
-    out: list[dict[str, Any]] = []
-    for sid in sorted(by_series):
-        pairs = by_series[sid]
-        values = [v for _d, v in pairs]
-        for w in windows:
-            stats = _rolling_stats(values, w)
-            for i, stat in enumerate(stats):
-                if stat is None:
-                    continue
-                change, pct_change, zscore, pct = stat
-                out.append(
-                    {
-                        "series_id": sid,
-                        "observation_date": pairs[i][0],
-                        "window": w,
-                        "value": values[i],
-                        "change": change,
-                        "pct_change": pct_change,
-                        "zscore": zscore,
-                        "percentile": pct,
-                    }
-                )
-    return out
+    return _compute_zscore_tables(feature_transform_rows, windows, heatmap=False)[0]
 
 
 def compute_zscore_heatmap(
@@ -165,26 +150,61 @@ def compute_zscore_heatmap(
     - Filter to a single date → cross-series heat matrix.
     - Filter to a single series → multi-window z-score fan chart over time.
     """
-    # Index the pre-computed expanding z-scores from the source table.
+    return _compute_zscore_tables(feature_transform_rows, windows, rolling=False)[1]
+
+
+def compute_zscore_tables(
+    feature_transform_rows: list[dict[str, Any]],
+    windows: tuple[int, ...] = ZSCORE_WINDOWS,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Build both representations using the same grouping and rolling stats."""
+    return _compute_zscore_tables(feature_transform_rows, windows)
+
+
+def _compute_zscore_tables(
+    feature_transform_rows: list[dict[str, Any]],
+    windows: tuple[int, ...],
+    *,
+    rolling: bool = True,
+    heatmap: bool = True,
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     exp_z: dict[tuple[str, str], float | None] = {}
-    for r in feature_transform_rows:
+    for r in feature_transform_rows if heatmap else ():
         sid = r.get("series_id")
         d = r.get("observation_date")
         if sid and d:
             exp_z[(str(sid), str(d))] = r.get("zscore")
 
     by_series = _group_by_series(feature_transform_rows)
-    out: list[dict[str, Any]] = []
+    rolling_rows: list[dict[str, Any]] = []
+    heatmap_rows: list[dict[str, Any]] = []
 
     for sid in sorted(by_series):
         pairs = by_series[sid]
         values = [v for _d, v in pairs]
 
-        # Expanding percentile (not stored in feature_transform_rows).
+        stats_by_window = {w: _rolling_stats(values, w) for w in windows}
+        if rolling:
+            for w, stats in stats_by_window.items():
+                for i, stat in enumerate(stats):
+                    if stat is None:
+                        continue
+                    change, pct_change, zscore, pct = stat
+                    rolling_rows.append(
+                        {
+                            "series_id": sid,
+                            "observation_date": pairs[i][0],
+                            "window": w,
+                            "value": values[i],
+                            "change": change,
+                            "pct_change": pct_change,
+                            "zscore": zscore,
+                            "percentile": pct,
+                        }
+                    )
+        if not heatmap:
+            continue
         exp_pct = _expanding_percentile(values)
-
-        # Rolling stats per configured window.
-        rolling: dict[int, list] = {w: _rolling_stats(values, w) for w in windows}
 
         for i, (d, v) in enumerate(pairs):
             row: dict[str, Any] = {
@@ -195,7 +215,7 @@ def compute_zscore_heatmap(
                 "percentile_expanding": exp_pct[i],
             }
             for w in windows:
-                stat = rolling[w][i]
+                stat = stats_by_window[w][i]
                 if stat is None:
                     row[f"zscore_{w}"] = None
                     row[f"percentile_{w}"] = None
@@ -203,6 +223,6 @@ def compute_zscore_heatmap(
                     _, _, zscore, pct = stat
                     row[f"zscore_{w}"] = zscore
                     row[f"percentile_{w}"] = pct
-            out.append(row)
+            heatmap_rows.append(row)
 
-    return out
+    return rolling_rows, heatmap_rows

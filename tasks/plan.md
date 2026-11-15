@@ -1,5 +1,13 @@
 # Implementation Plan: Spec 013 Dagster Orchestration
 
+## Active work: Spec 018 core Gold performance
+
+Follow the user-requested [performance spec](../specs/spec018/README.md) and
+[ordered checklist](spec018_gold_performance.md) on
+`perf/spec018-incremental-gold`: shared z-score computation → change-aware core
+Gold/daily extension → PostgreSQL parity → measured validation. Full builds are
+the correctness oracle; preserve the existing plans below.
+
 ## Configurable manual job slice (2026-11-13)
 
 See [the manual job implementation record](dagster_jobs.md) for the requested
