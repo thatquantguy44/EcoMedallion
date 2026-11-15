@@ -2078,9 +2078,9 @@ class LocalWarehouse:
 
         table_name = "gold_equity_total_return_index"
         checkpoint_table = table_name
-        config_hash = hashlib.sha256(
-            b"equity_total_return_index:v1:close+divCash+splitFactor:act365-trailing-dividend"
-        ).hexdigest()
+        from fred_pipeline.io.gold_dependencies import TRI_CONFIG_HASH
+
+        config_hash = TRI_CONFIG_HASH
 
         if full:
             self._clear_checkpoints(checkpoint_table)
@@ -2921,44 +2921,94 @@ class LocalWarehouse:
             select_canonical_equity_price_rows,
         )
 
-        stooq_rows = _stage_timed("read_silver_stooq")(self._read_gold_silver_subset)(
-            sources=("stooq",)
+        from fred_pipeline.io.gold_dependencies import (
+            DependencyCache,
+            TRI_CONFIG_HASH,
+            changed_sources,
+            fingerprint,
+            unchanged,
         )
-        ishares_rows = _stage_timed("read_silver_ishares")(
-            self._read_gold_silver_subset
-        )(sources=("ishares",))
-        tiingo_price_rows = _stage_timed("read_silver_tiingo_prices")(
-            self._read_gold_silver_subset
-        )(sources=("tiingo",), series_id_suffixes=("adjClose",))
-        canonical_price_rows = _stage_timed("equity_canonical_prices")(
-            select_canonical_equity_price_rows
-        )(stooq_rows, tiingo_price_rows)
-        eq_return_rows: list[dict[str, Any]] | None = _stage_timed(
-            "equity_return_daily"
-        )(compute_equity_return_daily)(canonical_price_rows)
-        self.conn.execute("DELETE FROM gold_equity_return_daily")
-        self._insert("gold_equity_return_daily", eq_return_rows)
-        self.conn.execute("DELETE FROM gold_index_constituents")
-        self._insert(
-            "gold_index_constituents",
-            _stage_timed("index_constituents")(compute_index_constituents)(
-                ishares_rows
-            ),
-        )
-        self.conn.execute("DELETE FROM gold_equity_price_reconciliation")
-        self._insert(
+        from dataclasses import asdict
+
+        dependencies = DependencyCache(self, full=full)
+        source_changes = changed_sources(self, touched)
+        price_tables = (
+            "gold_equity_return_daily",
             "gold_equity_price_reconciliation",
-            _stage_timed("equity_price_reconciliation")(
-                compute_equity_price_reconciliation
-            )(stooq_rows, tiingo_price_rows),
-        )
-        self.conn.execute("DELETE FROM gold_realized_volatility")
-        self._insert(
             "gold_realized_volatility",
-            _stage_timed("realized_volatility")(compute_realized_volatility)(
-                canonical_price_rows
-            ),
         )
+        from fred_pipeline.equity_reconciliation_config import (
+            load_equity_reconciliation_config,
+        )
+
+        reconciliation_cfg = load_equity_reconciliation_config()
+        price_key = fingerprint(
+            {
+                "version": 1,
+                "inputs": "stooq+tiingo.adjClose",
+                "reconciliation": asdict(reconciliation_cfg),
+            }
+        )
+        price_state = dependencies.get("prices", price_key, price_tables)
+        prices_changed = bool(
+            any(s.endswith(":close") for s in source_changes["stooq"])
+            or any(s.endswith(":adjClose") for s in source_changes["tiingo"])
+        )
+        eq_return_rows = None
+        if price_state is None or prices_changed:
+            stooq_rows = _stage_timed("read_silver_stooq")(
+                self._read_gold_silver_subset
+            )(sources=("stooq",), series_id_suffixes=("close",))
+            tiingo_price_rows = _stage_timed("read_silver_tiingo_prices")(
+                self._read_gold_silver_subset
+            )(sources=("tiingo",), series_id_suffixes=("adjClose",))
+            canonical_price_rows = _stage_timed("equity_canonical_prices")(
+                select_canonical_equity_price_rows
+            )(stooq_rows, tiingo_price_rows)
+            eq_return_rows = _stage_timed("equity_return_daily")(
+                compute_equity_return_daily
+            )(canonical_price_rows)
+            self.conn.execute("DELETE FROM gold_equity_return_daily")
+            self._insert("gold_equity_return_daily", eq_return_rows)
+            self.conn.execute("DELETE FROM gold_equity_price_reconciliation")
+            self._insert(
+                "gold_equity_price_reconciliation",
+                _stage_timed("equity_price_reconciliation")(
+                    compute_equity_price_reconciliation
+                )(stooq_rows, tiingo_price_rows, cfg=reconciliation_cfg),
+            )
+            self.conn.execute("DELETE FROM gold_realized_volatility")
+            self._insert(
+                "gold_realized_volatility",
+                _stage_timed("realized_volatility")(compute_realized_volatility)(
+                    canonical_price_rows
+                ),
+            )
+            price_state = dependencies.put("prices", price_key, price_tables)
+            del canonical_price_rows, stooq_rows, tiingo_price_rows
+        else:
+            unchanged("equity_prices")
+
+        holdings_key = fingerprint({"version": 1, "inputs": "ishares"})
+        holdings_tables = ("gold_index_constituents",)
+        if (
+            dependencies.get("holdings", holdings_key, holdings_tables) is None
+            or source_changes["ishares"]
+        ):
+            ishares_rows = _stage_timed("read_silver_ishares")(
+                self._read_gold_silver_subset
+            )(sources=("ishares",))
+            self.conn.execute("DELETE FROM gold_index_constituents")
+            self._insert(
+                "gold_index_constituents",
+                _stage_timed("index_constituents")(compute_index_constituents)(
+                    ishares_rows
+                ),
+            )
+            dependencies.put("holdings", holdings_key, holdings_tables)
+            del ishares_rows
+        else:
+            unchanged("index_constituents")
         vix_rows = [
             dict(row)
             for row in self.conn.execute(
@@ -2981,29 +3031,71 @@ class LocalWarehouse:
                 vix_rows, spy_vol_rows
             ),
         )
-        del canonical_price_rows
-        del tiingo_price_rows
-        del stooq_rows
-        del ishares_rows
         if getattr(self, "_bounded_gold_memory", False):
-            # PostgreSQL can read this materialized Gold table back after
-            # Tiingo total-return processing. Dropping the 4.5M-row Python
-            # list prevents it from overlapping the next raw history.
             eq_return_rows = None
 
-        # Tiingo total return does not use adjClose. Loading its three raw
-        # fields only after the price/reconciliation frames are released
-        # avoids retaining all four 4.5M-row field histories together.
-        tiingo_total_return_rows = _stage_timed("read_silver_tiingo_total_return")(
-            self._read_gold_silver_subset
-        )(
-            sources=("tiingo",),
-            series_id_suffixes=("close", "divCash", "splitFactor"),
+        # Validate the inner entity checkpoints before bypassing its raw input.
+        tri_tables = ("gold_equity_total_return_index",)
+        tri_state = dependencies.get("total_return", TRI_CONFIG_HASH, tri_tables)
+        tri_checkpoints = self._load_checkpoints("gold_equity_total_return_index")
+        tri_compatible = (
+            tri_state is not None
+            and sorted(tri_checkpoints) == tri_state.get("entities")
+            and all(
+                c["config_hash"] == TRI_CONFIG_HASH for c in tri_checkpoints.values()
+            )
         )
-        _stage_timed("equity_total_return_index_incremental")(
-            self._build_equity_total_return_index
-        )(tiingo_total_return_rows, touched, full)
-        del tiingo_total_return_rows
+        tri_ids = {
+            sid
+            for sid in source_changes["tiingo"]
+            if sid.rpartition(":")[2] in {"close", "divCash", "splitFactor"}
+        }
+        if not tri_compatible or tri_ids:
+            if not tri_compatible and not full:
+                # A missing output or incompatible outer record must also
+                # invalidate inner progress, otherwise it could skip recovery.
+                self._clear_checkpoints("gold_equity_total_return_index")
+            read_ids = (
+                sorted(
+                    {
+                        ticker + ":" + field
+                        for sid in tri_ids
+                        for ticker in [sid.rpartition(":")[0]]
+                        for field in ("close", "divCash", "splitFactor")
+                    }
+                )
+                if tri_compatible
+                else []
+            )
+            tiingo_total_return_rows = []
+            for selected_ids in batches(read_ids) if read_ids else [()]:
+                tiingo_total_return_rows.extend(
+                    _stage_timed("read_silver_tiingo_total_return")(
+                        self._read_gold_silver_subset
+                    )(
+                        sources=("tiingo",),
+                        series_ids=selected_ids,
+                        series_id_suffixes=("close", "divCash", "splitFactor"),
+                    )
+                )
+            _stage_timed("equity_total_return_index_incremental")(
+                self._build_equity_total_return_index
+            )(tiingo_total_return_rows, touched, full)
+            if full:
+                # The reference full build intentionally clears entity state.
+                dependencies.clear("total_return")
+            else:
+                dependencies.put(
+                    "total_return",
+                    TRI_CONFIG_HASH,
+                    tri_tables,
+                    entities=sorted(
+                        self._load_checkpoints("gold_equity_total_return_index")
+                    ),
+                )
+            del tiingo_total_return_rows
+        else:
+            unchanged("equity_total_return_index_incremental")
 
         from fred_pipeline.equity_views import compute_equal_weight_participation
 
@@ -3063,22 +3155,40 @@ class LocalWarehouse:
             ef_cfg = load_equity_factor_config()
         except (OSError, ValueError) as exc:
             log.warning("Using default equity factor config: %s", exc)
-        if eq_return_rows is None:
-            eq_return_rows = self._read("gold_equity_return_daily")
-        attribution_rows = _stage_timed("equity_factor_attribution")(
-            compute_equity_factor_attribution
-        )(eq_return_rows, pca["scores"], cfg=ef_cfg)
-        self.conn.execute("DELETE FROM gold_equity_factor_attribution")
-        self._insert("gold_equity_factor_attribution", attribution_rows)
-
-        # ML-5b: Factor-implied return decomposition.
-        self.conn.execute("DELETE FROM gold_equity_factor_implied_return")
-        self._insert(
+        factor_tables = (
+            "gold_equity_factor_attribution",
             "gold_equity_factor_implied_return",
-            _stage_timed("equity_factor_implied_return")(
-                compute_equity_factor_implied_return
-            )(attribution_rows, pca["scores"], eq_return_rows, cfg=ef_cfg),
         )
+        factor_key = fingerprint(
+            {
+                "version": 1,
+                "prices": price_state["generation"],
+                "scores": pca["scores"],
+                "config": asdict(ef_cfg) if ef_cfg else None,
+            }
+        )
+        if dependencies.get("equity_factors", factor_key, factor_tables) is None:
+            if eq_return_rows is None:
+                eq_return_rows = self._read("gold_equity_return_daily")
+            attribution_rows = _stage_timed("equity_factor_attribution")(
+                compute_equity_factor_attribution
+            )(eq_return_rows, pca["scores"], cfg=ef_cfg)
+            self.conn.execute("DELETE FROM gold_equity_factor_attribution")
+            self._insert("gold_equity_factor_attribution", attribution_rows)
+
+            # ML-5b: Factor-implied return decomposition.
+            self.conn.execute("DELETE FROM gold_equity_factor_implied_return")
+            self._insert(
+                "gold_equity_factor_implied_return",
+                _stage_timed("equity_factor_implied_return")(
+                    compute_equity_factor_implied_return
+                )(attribution_rows, pca["scores"], eq_return_rows, cfg=ef_cfg),
+            )
+
+            dependencies.put("equity_factors", factor_key, factor_tables)
+        else:
+            unchanged("equity_factors")
+        del eq_return_rows
 
         # ML-3: Expanding IRLS logistic recession probability model.
         from fred_pipeline.recession_model import (
@@ -3091,19 +3201,29 @@ class LocalWarehouse:
             rec_cfg = load_recession_model_config()
         except (OSError, ValueError) as exc:
             log.warning("Using default recession model config: %s", exc)
-        self.conn.execute("DELETE FROM gold_recession_probability_daily")
-        self._insert(
-            "gold_recession_probability_daily",
-            _stage_timed("recession_probability")(compute_recession_probability)(
-                model_latest,
-                ns_factor_rows=ns_factor_rows,
-                feature_transform_rows=feature_transform_rows,
-                credit_spread_rows=credit_rows,
-                funding_stress_rows=funding_stress_rows,
-                regime_rows=regime_rows,
-                cfg=rec_cfg,
-            ),
+        from fred_pipeline.recession_model import recession_input_key
+
+        rec_inputs = dict(
+            ns_factor_rows=ns_factor_rows,
+            feature_transform_rows=feature_transform_rows,
+            credit_spread_rows=credit_rows,
+            funding_stress_rows=funding_stress_rows,
+            regime_rows=regime_rows,
+            cfg=rec_cfg,
         )
+        rec_key = recession_input_key(model_latest, **rec_inputs)
+        rec_tables = ("gold_recession_probability_daily",)
+        if dependencies.get("recession", rec_key, rec_tables) is None:
+            self.conn.execute("DELETE FROM gold_recession_probability_daily")
+            self._insert(
+                "gold_recession_probability_daily",
+                _stage_timed("recession_probability")(compute_recession_probability)(
+                    model_latest, **rec_inputs
+                ),
+            )
+            dependencies.put("recession", rec_key, rec_tables)
+        else:
+            unchanged("recession_probability")
 
         # ML-6: Short-horizon inflation forecasting (AR + VAR on CPI/PCE MoM).
         from fred_pipeline.inflation_model import compute_inflation_forecast

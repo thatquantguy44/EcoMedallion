@@ -7,8 +7,9 @@ Last verified: 2026-11-15
 
 SQLite and PostgreSQL now refresh six core relations by affected date and series:
 latest observations, revision statistics, daily features, transforms, rolling
-z-scores and the heatmap. Other Gold tables continue their existing refresh
-behavior. Source rate limits, vintage capture, due-date checks, FOMC and ECB
+z-scores and the heatmap. Recession and equity consumers also skip expensive work when their complete
+dependencies and configuration are unchanged. Other Gold tables retain their
+existing refresh behavior. Source rate limits, vintage capture, due-date checks, FOMC and ECB
 security eligibility are unchanged.
 
 ## Normal operation
@@ -76,8 +77,8 @@ cover only affected batches during an incremental build.
 
 Core algorithm version 2 bootstraps the additional per-series append records.
 Python and Polars preserve their respective reference arithmetic, including
-floating-point cancellation behavior. Recession/equity caching and request
-reduction are the next approved slices. Sample speedups do not establish the
+floating-point cancellation behavior. Recession/equity caching uses separate versioned dependency records; request
+reduction is the next approved slice. Sample speedups do not establish the
 total runtime of the large PostgreSQL pipeline.
 
 ## Representative PostgreSQL comparison
@@ -107,3 +108,28 @@ counts, timings, hashes and protected logs, not DSNs or source payloads. Failed
 runs clean their owned databases and retain diagnostic artifacts; do not treat
 their partial timings as a completed comparison. The failed first attempt was
 an incomplete source/config export and is excluded from reported results.
+
+## Downstream dependency records (slice 3)
+
+The existing checkpoint relation also holds `gold_dependencies` records.
+Recession keys cover all model options, USREC labels and enabled feature values
+as of each USREC date. Data strictly after the final estimation date cannot
+change historical predictions. A changed effective input retrains the reference
+model; an unchanged key skips IRLS and preserves output rows.
+
+Equity prices (Stooq/Tiingo adjusted close), holdings (iShares) and total return
+(Tiingo raw close/dividend/split) have separate dependencies. Source membership
+uses bounded indexed existence checks on changed IDs. Partial total-return runs
+read all three fields only for affected tickers. Price reconciliation settings
+are part of the price key. Equity factors include the price generation, complete
+PCA scores and every factor option, so a factor-cache hit also avoids rereading
+the large Gold returns table. VIX gaps and equal-weight participation continue
+their cheap refreshes.
+
+A full run bypasses these records. First use, missing/incompatible records,
+changed configuration or wholly missing previously nonempty outputs rebuild the
+affected consumer. Total-return recovery invalidates inner progress as well.
+Partial manual edits/restores still require `gold --full`. Output rows, dependency
+records and the build watermark share one transaction. Computation changes must
+bump the corresponding version/key; total-return changes must update its shared
+`TRI_CONFIG_HASH`. Cache hits emit `unchanged` performance spans.

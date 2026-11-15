@@ -43,7 +43,7 @@ Work in order; user authorization covers all four slices on this branch.
     five workloads. See [PostgreSQL results](../specs/spec018/postgres_results.md).
 - [x] S2: Affected-date core updates with exact append state/lookback and safe
   revision fallback; SQLite/PostgreSQL/full equivalence and rollback tests.
-- [ ] S3: Dependency/configuration-aware recession and equity skip paths;
+- [x] S3: Dependency/configuration-aware recession and equity skip paths;
   unchanged inputs avoid compute/raw-history reads; invalidation tests.
 - [ ] S4: Attribute and eliminate redundant FRED requests with official-source
   validation, unchanged vintage/freshness contracts and request-count tests.
