@@ -133,3 +133,18 @@ Partial manual edits/restores still require `gold --full`. Output rows, dependen
 records and the build watermark share one transaction. Computation changes must
 bump the corresponding version/key; total-return changes must update its shared
 `TRI_CONFIG_HASH`. Cache hits emit `unchanged` performance spans.
+
+## Complete-history FRED requests (slice 4)
+
+Default complete-history extraction first requests the full real-time period.
+Series under the provider cap avoid a redundant vintage-discovery call. A
+recognized maximum-vintage error uses the existing complete, paginated and
+seam-coalesced batches. The first capped probe costs one request; subsequent
+calls on that client remember the strategy while fetching fresh data. Explicit
+smaller batch sizes force discovery/batching. Other errors propagate.
+
+Telemetry distinguishes `fred.complete_history.direct`,
+`fred.complete_history.batched` and `fred.vintage_discovery`; batching reasons
+include cap recovery, known cap and explicit size. Retry/rate-limit telemetry
+is unchanged. Full vintage coverage, cadence and restatement windows remain
+unchanged. See the [live checks and limits](../../specs/spec018/continuation_results.md).

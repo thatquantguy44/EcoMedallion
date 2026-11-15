@@ -45,7 +45,7 @@ Work in order; user authorization covers all four slices on this branch.
   revision fallback; SQLite/PostgreSQL/full equivalence and rollback tests.
 - [x] S3: Dependency/configuration-aware recession and equity skip paths;
   unchanged inputs avoid compute/raw-history reads; invalidation tests.
-- [ ] S4: Attribute and eliminate redundant FRED requests with official-source
+- [x] S4: Attribute and eliminate redundant FRED requests with official-source
   validation, unchanged vintage/freshness contracts and request-count tests.
 - [ ] Final: repeat representative comparisons, full integration suite, lint,
   operator docs and separate verified commits.

@@ -65,3 +65,42 @@ not an end-to-end production measurement or a new paired baseline trial.
 
 Whole-worker peak RSS: **446.9 MiB**, including validation. Protected artifacts:
 `data/benchmarks/spec018_s3/worker.json` and adjacent profiles.
+
+## Slice 4: complete FRED history with fewer requests
+
+Official contracts checked on 2026-11-15: [observations and real-time/output/
+pagination parameters](https://fred.stlouisfed.org/docs/api/fred/series_observations.html)
+and [vintage-date discovery](https://fred.stlouisfed.org/docs/api/fred/series_vintagedates.html).
+At the default size, try the complete real-time window first. Under-cap series
+avoid discovery; a recognized maximum-vintage error falls back to complete
+batched history with seam coalescing. Smaller explicit batch sizes retain the
+forced batching path. Never use the legacy latest-only recovery here.
+
+Focused request/pagination/incremental/repair tests: **49 passed**.
+
+Only strategy is remembered for capped series during a client lifetime; data
+is fetched afresh. Other errors, malformed/truncated pages, filters, retries,
+source rate limits, cadence and restatement rules retain their contracts.
+New sanitized spans distinguish direct requests, discovery, cap recovery and
+explicit batching. No auth parameters are recorded.
+
+Read-only live comparisons against `ff016ac`, with fixed audit stamps before
+normalization/hash comparison:
+
+| Series / observation range | Rows | Old requests | New requests | Exact normalized equality |
+| --- | ---: | ---: | ---: | --- |
+| UNRATE / October 2026 | 1 | 2 | 1 | Yes |
+| ANFCI / October 2026 | 20 | 2 | 1 | Yes |
+| DGS10 / October 2026 | 22 | 4 | 5 | Yes |
+| UNRATE / complete available history | 2,200 | 2 | 1 | Yes |
+
+The DGS10 cold probe costs one extra request. Later calls on that client skip
+the rejected probe and still fetch every batch. These small provider checks
+establish behavior, not a catalog-wide reduction percentage. Protected artifacts:
+`data/benchmarks/spec018_fred_live.json`, `spec018_fred_full_live.json` and
+`spec018_fred_cap_live.json`.
+
+The earlier main run used 1,407 FRED calls at 120/minute (~11m44s minimum budget)
+and 97 Tiingo calls at 10/minute (~9m42s). Reducing FRED calls can expose Tiingo's
+budget; it cannot justify halving total extraction time. No release/calendar-
+based skipping or higher API limits were added.
