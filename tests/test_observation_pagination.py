@@ -9,6 +9,7 @@ class ObservationPaginationTests(TestCase):
         calls = []
         iterator = iter(payloads)
         client = object.__new__(FredClient)
+        client._capped_complete_history = set()
 
         def request(endpoint, params):
             calls.append((endpoint, dict(params)))
@@ -108,12 +109,18 @@ class ObservationPaginationTests(TestCase):
         from datetime import date, timedelta
 
         client, calls = self.client(
-            [{"count": 0, "observations": []}, {"count": 0, "observations": []}]
+            [
+                FredAPIError(
+                    "Exceeded maximum number of vintage dates", status_code=400
+                ),
+                {"count": 0, "observations": []},
+                {"count": 0, "observations": []},
+            ]
         )
         dates = [
             (date(2000, 1, 1) + timedelta(days=i)).isoformat() for i in range(2000)
         ]
         client.get_vintage_dates = lambda _: dates
         client.get_observations_all_vintages("X", batch_size=2000)
-        self.assertEqual(len(calls), 2)
-        self.assertEqual(calls[1][1]["realtime_start"], dates[1999])
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(calls[2][1]["realtime_start"], dates[1999])

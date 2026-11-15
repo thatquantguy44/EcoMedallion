@@ -39,6 +39,7 @@ from fred_pipeline.benchmark_as_of import (
     select_benchmark_vintages,
 )
 from fred_pipeline.config import PipelineConfig
+from fred_pipeline.io.gold_core import delete_series, series_predicate
 from fred_pipeline.manifest import Manifest
 from fred_pipeline.meta import build_meta_rows
 from fred_pipeline.quality import QualityReport
@@ -97,14 +98,6 @@ def _select_series(
     for sid in wanted:
         out.extend(latest_by_series.get(sid, ()))
     return out
-
-
-def _batched(values: Sequence[str], size: int) -> Iterable[Sequence[str]]:
-    """Yield stable, non-empty slices without copying the complete input."""
-    if size < 1:
-        raise ValueError("batch size must be positive")
-    for start in range(0, len(values), size):
-        yield values[start : start + size]
 
 
 def _gold_feature_impls():
@@ -898,6 +891,18 @@ CREATE TABLE IF NOT EXISTS gold_build_watermark (
     id INTEGER PRIMARY KEY CHECK (id = 1), max_ingested_at TEXT
 );
 
+-- Spec018: replace only changed series, with bounded date-ordered lookups.
+CREATE INDEX IF NOT EXISTS ix_gold_daily_sid_date
+    ON gold_fred_macro_feature_daily(series_id, as_of_date);
+CREATE INDEX IF NOT EXISTS ix_gold_transforms_sid_date
+    ON gold_fred_feature_transforms(series_id, observation_date);
+CREATE INDEX IF NOT EXISTS ix_gold_zscore_sid_date
+    ON gold_fred_series_zscore_rolling(series_id, observation_date);
+CREATE INDEX IF NOT EXISTS ix_gold_heatmap_sid_date
+    ON gold_zscore_heatmap(series_id, observation_date);
+CREATE INDEX IF NOT EXISTS ix_gold_revision_sid_date
+    ON gold_fred_revision_stats(series_id, observation_date);
+
 -- Required for "what changed since the last gold build" to be an index
 -- lookup instead of a full scan of silver_fred_observation. Building this
 -- against a pre-existing large db file is a one-time cost on next open.
@@ -1151,20 +1156,19 @@ class LocalWarehouse:
 
     @timed("gold.read_latest_subset", log_completion=False, count_result="rows")
     def _read_gold_latest_subset(
-        self, *, series_ids: Sequence[str]
+        self, *, series_ids: Sequence[str], start_dates=None
     ) -> list[dict[str, Any]]:
         """Read a projected, explicitly bounded slice of materialized Latest."""
         ids = tuple(dict.fromkeys(series_ids))
         if not ids:
             return []
-        placeholders = ", ".join("?" for _ in ids)
+        clause, params = series_predicate(ids, start_dates)
         rows = self.query(
             "SELECT series_id, observation_date, value, realtime_start, "
             "realtime_end, is_missing, revision_number, ingested_at "
-            "FROM gold_fred_latest_observation "
-            f"WHERE series_id IN ({placeholders}) "
+            "FROM gold_fred_latest_observation " + clause + " "
             "ORDER BY series_id, observation_date",
-            ids,
+            params,
         )
         for row in rows:
             row["is_missing"] = bool(row.get("is_missing"))
@@ -1268,7 +1272,9 @@ class LocalWarehouse:
             self._gold_silver_rows_read += len(rows)
         return rows
 
-    def _rebuild_gold_revision_stats(self, insert: Any, builder: Any) -> int:
+    def _rebuild_gold_revision_stats(
+        self, insert: Any, builder: Any, *, series_ids=None, start_dates=None
+    ) -> int:
         """Reference revision-stat rebuild for SQLite.
 
         PostgreSQL overrides this with a set-based implementation so its full
@@ -1276,15 +1282,17 @@ class LocalWarehouse:
         reference path makes the shared orchestration and SQLite behavior
         output-compatible.
         """
+        clause, params = series_predicate(series_ids, start_dates)
         rows = self.query(
             "SELECT series_id, observation_date, realtime_start, value, "
-            "is_missing, revision_number FROM silver_fred_observation"
+            "is_missing, revision_number FROM silver_fred_observation" + clause,
+            params,
         )
         for row in rows:
             row["is_missing"] = bool(row.get("is_missing"))
         if hasattr(self, "_gold_silver_rows_read"):
             self._gold_silver_rows_read += len(rows)
-        self.conn.execute("DELETE FROM gold_fred_revision_stats")
+        delete_series(self, "gold_fred_revision_stats", series_ids, start_dates)
         return insert("gold_fred_revision_stats", builder(rows))
 
     def _rebuild_ecb_fx_reference_rates(self) -> int:
@@ -1309,11 +1317,14 @@ class LocalWarehouse:
             "gold_ecb_fx_reference_rate", compute_ecb_fx_reference_rates(rows)
         )
 
-    def _rebuild_gold_latest_observation_sql(self) -> int:
+    def _rebuild_gold_latest_observation_sql(
+        self, *, series_ids=None, start_dates=None
+    ) -> int:
         """Rebuild latest-revision observations with a set-based window query."""
-        self.conn.execute("DELETE FROM gold_fred_latest_observation")
+        delete_series(self, "gold_fred_latest_observation", series_ids, start_dates)
+        clause, params = series_predicate(series_ids, start_dates)
         cur = self.conn.execute(
-            """
+            f"""
             INSERT INTO gold_fred_latest_observation (
                 series_id, observation_date, value, realtime_start, realtime_end,
                 is_missing, revision_number, ingested_at
@@ -1332,7 +1343,7 @@ class LocalWarehouse:
                         PARTITION BY series_id, observation_date
                         ORDER BY COALESCE(realtime_start, '') DESC, rowid DESC
                     ) AS rn
-                FROM silver_fred_observation
+                FROM silver_fred_observation{clause}
             )
             SELECT
                 series_id,
@@ -1346,7 +1357,8 @@ class LocalWarehouse:
             FROM ranked
             WHERE rn = 1
             ORDER BY series_id, observation_date
-            """
+            """,
+            params,
         )
         return max(cur.rowcount, 0)
 
@@ -1419,14 +1431,32 @@ class LocalWarehouse:
         ).fetchall()
         return {r["series_id"]: r["max_ingested"] for r in rows}
 
-    def _load_checkpoints(self, table_name: str) -> dict[str, dict[str, Any]]:
+    def _load_checkpoints(
+        self, table_name: str, *, entity_keys=None
+    ) -> dict[str, dict[str, Any]]:
         """All checkpoint rows for one Gold table, batch-read (not one query
         per entity). ``{entity_key: {"frontier_date", "state", "config_hash"}}``."""
-        rows = self.conn.execute(
-            "SELECT entity_key, frontier_date, state_json, config_hash "
-            "FROM gold_incremental_checkpoint WHERE table_name = ?",
-            (table_name,),
-        ).fetchall()
+        if entity_keys is not None:
+            if not entity_keys:
+                return {}
+            from fred_pipeline.io.gold_core import batches
+
+            rows = []
+            for batch in batches(entity_keys):
+                placeholders = ",".join("?" for _ in batch)
+                rows.extend(
+                    self.conn.execute(
+                        "SELECT entity_key, frontier_date, state_json, config_hash "
+                        f"FROM gold_incremental_checkpoint WHERE table_name = ? AND entity_key IN ({placeholders})",
+                        (table_name, *batch),
+                    ).fetchall()
+                )
+        else:
+            rows = self.conn.execute(
+                "SELECT entity_key, frontier_date, state_json, config_hash "
+                "FROM gold_incremental_checkpoint WHERE table_name = ?",
+                (table_name,),
+            ).fetchall()
         return {
             r["entity_key"]: {
                 "frontier_date": r["frontier_date"],
@@ -2048,9 +2078,9 @@ class LocalWarehouse:
 
         table_name = "gold_equity_total_return_index"
         checkpoint_table = table_name
-        config_hash = hashlib.sha256(
-            b"equity_total_return_index:v1:close+divCash+splitFactor:act365-trailing-dividend"
-        ).hexdigest()
+        from fred_pipeline.io.gold_dependencies import TRI_CONFIG_HASH
+
+        config_hash = TRI_CONFIG_HASH
 
         if full:
             self._clear_checkpoints(checkpoint_table)
@@ -2272,33 +2302,13 @@ class LocalWarehouse:
         self, full: bool = False, *, benchmark_as_of: _dt.date | None = None
     ) -> dict[str, str]:
         benchmark_as_of = benchmark_as_of_date(benchmark_as_of)
-        # gold_fred_point_in_time is a VIEW (see _SCHEMA / spec003 section 7)
-        # -- it always reflects current Silver with no rebuild step. Only
-        # gold_fred_latest_observation still needs materializing: it's read
-        # back into Python below for the compute engines, and a live view
-        # recomputing its window function on every read would be far more
-        # expensive than paying for it once per rebuild.
-        _stage_timed("latest_observation_sql")(
-            self._rebuild_gold_latest_observation_sql
-        )()
+        from fred_pipeline.io.gold_core import (
+            batches,
+            finish_refresh,
+            plan_refresh,
+            refresh_features,
+        )
 
-        # spec003 Phase 3: computed once, main-thread-only (see the
-        # checkpoint helper methods above _read for why), before anything
-        # below reads Silver into Python. `full=True` (the `gold --full` CLI
-        # flag) bypasses incrementality entirely for the tables that support
-        # it -- the watermark/touched-series computation below is still
-        # cheap to run either way and updating the watermark on every
-        # successful build (full or not) keeps it meaningful for the *next*
-        # build regardless of which kind this one was.
-        prior_watermark = self._get_build_watermark()
-        touched, new_watermark = self._touched_series_since_watermark(prior_watermark)
-        self._gold_silver_rows_read = 0
-
-        # daily forward-filled feature matrix; quant transforms (mom/yoy/diff/
-        # zscore); curve spreads; revision-magnitude stats. Prefers the
-        # polars-accelerated versions (output-identical, see gold_polars
-        # module docstring) when available, inserting straight from the
-        # DataFrame to skip Python dict overhead.
         (
             mode,
             build_daily_matrix,
@@ -2306,6 +2316,24 @@ class LocalWarehouse:
             build_spreads,
             build_revision_stats,
         ) = _gold_feature_impls()
+        core_plan = plan_refresh(self, full=full, mode=mode)
+        touched, new_watermark = core_plan.touched, core_plan.watermark
+        self._gold_silver_rows_read = 0
+        if core_plan.full:
+            _stage_timed("latest_observation_sql")(
+                self._rebuild_gold_latest_observation_sql
+            )()
+        else:
+            for batch in batches(core_plan.series_ids):
+                _stage_timed("latest_observation_sql")(
+                    self._rebuild_gold_latest_observation_sql
+                )(series_ids=batch, start_dates=core_plan.touched)
+
+        # daily forward-filled feature matrix; quant transforms (mom/yoy/diff/
+        # zscore); curve spreads; revision-magnitude stats. Prefers the
+        # polars-accelerated versions (output-identical, see gold_polars
+        # module docstring) when available, inserting straight from the
+        # DataFrame to skip Python dict overhead.
         insert = self._insert_frame if mode == "polars" else self._insert
 
         # Downstream models only consume a curated subset of transforms. Load
@@ -2323,144 +2351,49 @@ class LocalWarehouse:
         if ml_cfg is not None:
             retained_transform_ids.update(fd.series_id for fd in ml_cfg.features)
 
-        # Historical z-score analysis (ML-adjacent: reads feature_transform_rows).
-        from fred_pipeline.zscore_views import (
-            compute_fred_series_zscore_rolling,
-            compute_zscore_heatmap,
+        bounded_latest = getattr(self, "_bounded_gold_memory", False)
+        cached_inventory = (
+            core_plan.previous.get("inventory")
+            if not core_plan.full and not core_plan.touched
+            else None
         )
-
-        bounded_latest = (
-            getattr(self, "_bounded_gold_memory", False) and mode == "polars"
+        inventory = _stage_timed("latest_inventory")(
+            lambda: cached_inventory or self._gold_latest_inventory()
+        )()
+        latest_series_ids, latest_min_date, latest_max_date, latest_row_count = (
+            inventory
         )
-        latest_min_date: str | None = None
-        latest_max_date: str | None = None
         if bounded_latest:
-            (
-                latest_series_ids,
-                latest_min_date,
-                latest_max_date,
-                latest_row_count,
-            ) = _stage_timed("latest_inventory")(self._gold_latest_inventory)()
-            latest: list[dict[str, Any]] = []
-            latest_by_series: dict[str, list[dict[str, Any]]] = {}
+            latest = []
+            latest_by_series = {}
         else:
-
-            def _read_latest():
-                rows = self._read("gold_fred_latest_observation")
-                for r in rows:
-                    r["is_missing"] = bool(r.get("is_missing"))
-                return rows
-
-            latest = _stage_timed("read_latest")(_read_latest)()
-            latest_row_count = len(latest)
+            latest = self._read("gold_fred_latest_observation")
+            for row in latest:
+                row["is_missing"] = bool(row.get("is_missing"))
             latest_by_series = _stage_timed("index_latest_by_series")(_index_by_series)(
                 latest
             )
-        if _STAGE_TIMING_ENABLED:
-            log.info("gold.latest_rows_read count=%d", latest_row_count)
 
-        self.conn.execute("DELETE FROM gold_fred_macro_feature_daily")
-        self.conn.execute("DELETE FROM gold_fred_feature_transforms")
-        self.conn.execute("DELETE FROM gold_fred_series_zscore_rolling")
-        self.conn.execute("DELETE FROM gold_zscore_heatmap")
-        if bounded_latest:
-            feature_transform_rows = []
-            batch_size = max(
-                1, int(os.environ.get("FRED_GOLD_SERIES_BATCH_SIZE", "32"))
-            )
-            for batch_number, series_batch in enumerate(
-                _batched(latest_series_ids, batch_size), start=1
-            ):
-                batch_latest = self._read_gold_latest_subset(series_ids=series_batch)
-                daily_frame = build_daily_matrix(batch_latest, max_date=latest_max_date)
-                insert("gold_fred_macro_feature_daily", daily_frame)
-                transform_frame = build_transforms(batch_latest)
-                insert("gold_fred_feature_transforms", transform_frame)
-
-                rolling_batch: list[dict[str, Any]] = []
-                heatmap_batch: list[dict[str, Any]] = []
-
-                def _flush_bounded_zscores() -> None:
-                    if rolling_batch:
-                        self._insert("gold_fred_series_zscore_rolling", rolling_batch)
-                        rolling_batch.clear()
-                    if heatmap_batch:
-                        self._insert("gold_zscore_heatmap", heatmap_batch)
-                        heatmap_batch.clear()
-
-                for _key, series_frame in transform_frame.group_by(
-                    "series_id", maintain_order=True
-                ):
-                    series_rows = series_frame.to_dicts()
-                    series_id = series_rows[0]["series_id"] if series_rows else None
-                    if series_id in retained_transform_ids:
-                        feature_transform_rows.extend(series_rows)
-                    rolling_batch.extend(
-                        compute_fred_series_zscore_rolling(series_rows)
-                    )
-                    heatmap_batch.extend(compute_zscore_heatmap(series_rows))
-                    if len(rolling_batch) + len(heatmap_batch) >= 100_000:
-                        _flush_bounded_zscores()
-                _flush_bounded_zscores()
-                if _STAGE_TIMING_ENABLED:
-                    log.info(
-                        "gold.latest_batch number=%d series=%d rows=%d",
-                        batch_number,
-                        len(series_batch),
-                        len(batch_latest),
-                    )
-                del batch_latest, daily_frame, transform_frame
-                del rolling_batch, heatmap_batch
+        refresh_features(
+            self,
+            core_plan,
+            mode=mode,
+            builders=(build_daily_matrix, build_transforms),
+            series_ids=latest_series_ids,
+            max_date=latest_max_date,
+        )
+        core_plan.state["inventory"] = list(inventory)
+        # Read stored curated transforms even if their series was unchanged.
+        # Python fallback historically exposes the complete transform input.
+        if mode == "python" and not bounded_latest:
+            feature_transform_rows = self._read("gold_fred_feature_transforms")
         else:
-            insert(
-                "gold_fred_macro_feature_daily",
-                _stage_timed("daily_feature_matrix")(build_daily_matrix)(latest),
-            )
-            _ft_result = _stage_timed("feature_transforms")(build_transforms)(latest)
-            insert("gold_fred_feature_transforms", _ft_result)
-
-        if mode == "polars" and not bounded_latest:
-            feature_transform_rows: list[dict[str, Any]] = []
-            rolling_batch: list[dict[str, Any]] = []
-            heatmap_batch: list[dict[str, Any]] = []
-
-            def _flush_zscore_batches() -> None:
-                if rolling_batch:
-                    self._insert("gold_fred_series_zscore_rolling", rolling_batch)
-                    rolling_batch.clear()
-                if heatmap_batch:
-                    self._insert("gold_zscore_heatmap", heatmap_batch)
-                    heatmap_batch.clear()
-
-            # Each z-score engine is series-local. Processing one Polars group
-            # at a time preserves exact results while bounding Python objects;
-            # output is flushed in chunks instead of constructing ~80M dicts.
-            for _key, series_frame in _ft_result.group_by(
-                "series_id", maintain_order=True
-            ):
-                series_rows = series_frame.to_dicts()
-                series_id = series_rows[0]["series_id"] if series_rows else None
-                if series_id in retained_transform_ids:
-                    feature_transform_rows.extend(series_rows)
-                rolling_batch.extend(compute_fred_series_zscore_rolling(series_rows))
-                heatmap_batch.extend(compute_zscore_heatmap(series_rows))
-                if len(rolling_batch) + len(heatmap_batch) >= 100_000:
-                    _flush_zscore_batches()
-            _flush_zscore_batches()
-            del _ft_result
-        elif not bounded_latest:
-            feature_transform_rows = list(_ft_result)
-            self._insert(
-                "gold_fred_series_zscore_rolling",
-                _stage_timed("zscore_rolling")(compute_fred_series_zscore_rolling)(
-                    feature_transform_rows
-                ),
-            )
-            self._insert(
-                "gold_zscore_heatmap",
-                _stage_timed("zscore_heatmap")(compute_zscore_heatmap)(
-                    feature_transform_rows
-                ),
+            ids = sorted(retained_transform_ids)
+            placeholders = ",".join("?" for _ in ids)
+            feature_transform_rows = self.query(
+                "SELECT * FROM gold_fred_feature_transforms "
+                f"WHERE series_id IN ({placeholders}) ORDER BY series_id, observation_date",
+                tuple(ids),
             )
 
         from fred_pipeline.spread_config import load_spread_defs
@@ -2581,9 +2514,18 @@ class LocalWarehouse:
 
         # revision stats read raw Silver (every vintage), not latest-revision
         # rows — they exist to measure how much observations get revised.
-        _stage_timed("revision_stats")(self._rebuild_gold_revision_stats)(
-            insert, build_revision_stats
-        )
+        if core_plan.full:
+            _stage_timed("revision_stats")(self._rebuild_gold_revision_stats)(
+                insert, build_revision_stats
+            )
+        else:
+            for batch in batches(core_plan.series_ids):
+                _stage_timed("revision_stats")(self._rebuild_gold_revision_stats)(
+                    insert,
+                    build_revision_stats,
+                    series_ids=batch,
+                    start_dates=core_plan.touched,
+                )
         _stage_timed("ecb_fx_reference_rates")(self._rebuild_ecb_fx_reference_rates)()
 
         # Market-terminal analytical views (docs/market_terminal_gold_views.md):
@@ -2979,90 +2921,191 @@ class LocalWarehouse:
             select_canonical_equity_price_rows,
         )
 
-        stooq_rows = _stage_timed("read_silver_stooq")(self._read_gold_silver_subset)(
-            sources=("stooq",)
+        from fred_pipeline.io.gold_dependencies import (
+            DependencyCache,
+            TRI_CONFIG_HASH,
+            changed_sources,
+            fingerprint,
+            unchanged,
         )
-        ishares_rows = _stage_timed("read_silver_ishares")(
-            self._read_gold_silver_subset
-        )(sources=("ishares",))
-        tiingo_price_rows = _stage_timed("read_silver_tiingo_prices")(
-            self._read_gold_silver_subset
-        )(sources=("tiingo",), series_id_suffixes=("adjClose",))
-        canonical_price_rows = _stage_timed("equity_canonical_prices")(
-            select_canonical_equity_price_rows
-        )(stooq_rows, tiingo_price_rows)
-        eq_return_rows: list[dict[str, Any]] | None = _stage_timed(
-            "equity_return_daily"
-        )(compute_equity_return_daily)(canonical_price_rows)
-        self.conn.execute("DELETE FROM gold_equity_return_daily")
-        self._insert("gold_equity_return_daily", eq_return_rows)
-        self.conn.execute("DELETE FROM gold_index_constituents")
-        self._insert(
-            "gold_index_constituents",
-            _stage_timed("index_constituents")(compute_index_constituents)(
-                ishares_rows
-            ),
-        )
-        self.conn.execute("DELETE FROM gold_equity_price_reconciliation")
-        self._insert(
+        from dataclasses import asdict
+
+        dependencies = DependencyCache(self, full=full)
+        source_changes = changed_sources(self, touched)
+        price_tables = (
+            "gold_equity_return_daily",
             "gold_equity_price_reconciliation",
-            _stage_timed("equity_price_reconciliation")(
-                compute_equity_price_reconciliation
-            )(stooq_rows, tiingo_price_rows),
-        )
-        self.conn.execute("DELETE FROM gold_realized_volatility")
-        self._insert(
             "gold_realized_volatility",
-            _stage_timed("realized_volatility")(compute_realized_volatility)(
-                canonical_price_rows
-            ),
         )
-        vix_rows = [dict(row) for row in self.conn.execute(
-            "SELECT series_id, observation_date, value, is_missing "
-            "FROM gold_fred_latest_observation WHERE series_id = 'VIXCLS'"
-        ).fetchall()]
-        spy_vol_rows = [dict(row) for row in self.conn.execute(
-            """SELECT ticker, observation_date, "window", realized_vol_pct
+        from fred_pipeline.equity_reconciliation_config import (
+            load_equity_reconciliation_config,
+        )
+
+        reconciliation_cfg = load_equity_reconciliation_config()
+        price_key = fingerprint(
+            {
+                "version": 1,
+                "inputs": "stooq+tiingo.adjClose",
+                "reconciliation": asdict(reconciliation_cfg),
+            }
+        )
+        price_state = dependencies.get("prices", price_key, price_tables)
+        prices_changed = bool(
+            any(s.endswith(":close") for s in source_changes["stooq"])
+            or any(s.endswith(":adjClose") for s in source_changes["tiingo"])
+        )
+        eq_return_rows = None
+        if price_state is None or prices_changed:
+            stooq_rows = _stage_timed("read_silver_stooq")(
+                self._read_gold_silver_subset
+            )(sources=("stooq",), series_id_suffixes=("close",))
+            tiingo_price_rows = _stage_timed("read_silver_tiingo_prices")(
+                self._read_gold_silver_subset
+            )(sources=("tiingo",), series_id_suffixes=("adjClose",))
+            canonical_price_rows = _stage_timed("equity_canonical_prices")(
+                select_canonical_equity_price_rows
+            )(stooq_rows, tiingo_price_rows)
+            eq_return_rows = _stage_timed("equity_return_daily")(
+                compute_equity_return_daily
+            )(canonical_price_rows)
+            self.conn.execute("DELETE FROM gold_equity_return_daily")
+            self._insert("gold_equity_return_daily", eq_return_rows)
+            self.conn.execute("DELETE FROM gold_equity_price_reconciliation")
+            self._insert(
+                "gold_equity_price_reconciliation",
+                _stage_timed("equity_price_reconciliation")(
+                    compute_equity_price_reconciliation
+                )(stooq_rows, tiingo_price_rows, cfg=reconciliation_cfg),
+            )
+            self.conn.execute("DELETE FROM gold_realized_volatility")
+            self._insert(
+                "gold_realized_volatility",
+                _stage_timed("realized_volatility")(compute_realized_volatility)(
+                    canonical_price_rows
+                ),
+            )
+            price_state = dependencies.put("prices", price_key, price_tables)
+            del canonical_price_rows, stooq_rows, tiingo_price_rows
+        else:
+            unchanged("equity_prices")
+
+        holdings_key = fingerprint({"version": 1, "inputs": "ishares"})
+        holdings_tables = ("gold_index_constituents",)
+        if (
+            dependencies.get("holdings", holdings_key, holdings_tables) is None
+            or source_changes["ishares"]
+        ):
+            ishares_rows = _stage_timed("read_silver_ishares")(
+                self._read_gold_silver_subset
+            )(sources=("ishares",))
+            self.conn.execute("DELETE FROM gold_index_constituents")
+            self._insert(
+                "gold_index_constituents",
+                _stage_timed("index_constituents")(compute_index_constituents)(
+                    ishares_rows
+                ),
+            )
+            dependencies.put("holdings", holdings_key, holdings_tables)
+            del ishares_rows
+        else:
+            unchanged("index_constituents")
+        vix_rows = [
+            dict(row)
+            for row in self.conn.execute(
+                "SELECT series_id, observation_date, value, is_missing "
+                "FROM gold_fred_latest_observation WHERE series_id = 'VIXCLS'"
+            ).fetchall()
+        ]
+        spy_vol_rows = [
+            dict(row)
+            for row in self.conn.execute(
+                """SELECT ticker, observation_date, "window", realized_vol_pct
                FROM gold_realized_volatility
                WHERE ticker = 'SPY' AND "window" = 21"""
-        ).fetchall()]
+            ).fetchall()
+        ]
         self.conn.execute("DELETE FROM gold_implied_realized_vol_gap_daily")
         self._insert(
             "gold_implied_realized_vol_gap_daily",
-            _stage_timed("implied_realized_vol_gap")(
-                compute_implied_realized_vol_gap
-            )(vix_rows, spy_vol_rows),
+            _stage_timed("implied_realized_vol_gap")(compute_implied_realized_vol_gap)(
+                vix_rows, spy_vol_rows
+            ),
         )
-        del canonical_price_rows
-        del tiingo_price_rows
-        del stooq_rows
-        del ishares_rows
         if getattr(self, "_bounded_gold_memory", False):
-            # PostgreSQL can read this materialized Gold table back after
-            # Tiingo total-return processing. Dropping the 4.5M-row Python
-            # list prevents it from overlapping the next raw history.
             eq_return_rows = None
 
-        # Tiingo total return does not use adjClose. Loading its three raw
-        # fields only after the price/reconciliation frames are released
-        # avoids retaining all four 4.5M-row field histories together.
-        tiingo_total_return_rows = _stage_timed("read_silver_tiingo_total_return")(
-            self._read_gold_silver_subset
-        )(
-            sources=("tiingo",),
-            series_id_suffixes=("close", "divCash", "splitFactor"),
+        # Validate the inner entity checkpoints before bypassing its raw input.
+        tri_tables = ("gold_equity_total_return_index",)
+        tri_state = dependencies.get("total_return", TRI_CONFIG_HASH, tri_tables)
+        tri_checkpoints = self._load_checkpoints("gold_equity_total_return_index")
+        tri_compatible = (
+            tri_state is not None
+            and sorted(tri_checkpoints) == tri_state.get("entities")
+            and all(
+                c["config_hash"] == TRI_CONFIG_HASH for c in tri_checkpoints.values()
+            )
         )
-        _stage_timed("equity_total_return_index_incremental")(
-            self._build_equity_total_return_index
-        )(tiingo_total_return_rows, touched, full)
-        del tiingo_total_return_rows
+        tri_ids = {
+            sid
+            for sid in source_changes["tiingo"]
+            if sid.rpartition(":")[2] in {"close", "divCash", "splitFactor"}
+        }
+        if not tri_compatible or tri_ids:
+            if not tri_compatible and not full:
+                # A missing output or incompatible outer record must also
+                # invalidate inner progress, otherwise it could skip recovery.
+                self._clear_checkpoints("gold_equity_total_return_index")
+            read_ids = (
+                sorted(
+                    {
+                        ticker + ":" + field
+                        for sid in tri_ids
+                        for ticker in [sid.rpartition(":")[0]]
+                        for field in ("close", "divCash", "splitFactor")
+                    }
+                )
+                if tri_compatible
+                else []
+            )
+            tiingo_total_return_rows = []
+            for selected_ids in batches(read_ids) if read_ids else [()]:
+                tiingo_total_return_rows.extend(
+                    _stage_timed("read_silver_tiingo_total_return")(
+                        self._read_gold_silver_subset
+                    )(
+                        sources=("tiingo",),
+                        series_ids=selected_ids,
+                        series_id_suffixes=("close", "divCash", "splitFactor"),
+                    )
+                )
+            _stage_timed("equity_total_return_index_incremental")(
+                self._build_equity_total_return_index
+            )(tiingo_total_return_rows, touched, full)
+            if full:
+                # The reference full build intentionally clears entity state.
+                dependencies.clear("total_return")
+            else:
+                dependencies.put(
+                    "total_return",
+                    TRI_CONFIG_HASH,
+                    tri_tables,
+                    entities=sorted(
+                        self._load_checkpoints("gold_equity_total_return_index")
+                    ),
+                )
+            del tiingo_total_return_rows
+        else:
+            unchanged("equity_total_return_index_incremental")
 
         from fred_pipeline.equity_views import compute_equal_weight_participation
 
-        pair_rows = [dict(row) for row in self.conn.execute(
-            "SELECT ticker, observation_date, total_return_index "
-            "FROM gold_equity_total_return_index WHERE ticker IN ('RSP', 'SPY')"
-        ).fetchall()]
+        pair_rows = [
+            dict(row)
+            for row in self.conn.execute(
+                "SELECT ticker, observation_date, total_return_index "
+                "FROM gold_equity_total_return_index WHERE ticker IN ('RSP', 'SPY')"
+            ).fetchall()
+        ]
         self.conn.execute("DELETE FROM gold_equal_weight_participation_daily")
         self._insert(
             "gold_equal_weight_participation_daily",
@@ -3112,22 +3155,40 @@ class LocalWarehouse:
             ef_cfg = load_equity_factor_config()
         except (OSError, ValueError) as exc:
             log.warning("Using default equity factor config: %s", exc)
-        if eq_return_rows is None:
-            eq_return_rows = self._read("gold_equity_return_daily")
-        attribution_rows = _stage_timed("equity_factor_attribution")(
-            compute_equity_factor_attribution
-        )(eq_return_rows, pca["scores"], cfg=ef_cfg)
-        self.conn.execute("DELETE FROM gold_equity_factor_attribution")
-        self._insert("gold_equity_factor_attribution", attribution_rows)
-
-        # ML-5b: Factor-implied return decomposition.
-        self.conn.execute("DELETE FROM gold_equity_factor_implied_return")
-        self._insert(
+        factor_tables = (
+            "gold_equity_factor_attribution",
             "gold_equity_factor_implied_return",
-            _stage_timed("equity_factor_implied_return")(
-                compute_equity_factor_implied_return
-            )(attribution_rows, pca["scores"], eq_return_rows, cfg=ef_cfg),
         )
+        factor_key = fingerprint(
+            {
+                "version": 1,
+                "prices": price_state["generation"],
+                "scores": pca["scores"],
+                "config": asdict(ef_cfg) if ef_cfg else None,
+            }
+        )
+        if dependencies.get("equity_factors", factor_key, factor_tables) is None:
+            if eq_return_rows is None:
+                eq_return_rows = self._read("gold_equity_return_daily")
+            attribution_rows = _stage_timed("equity_factor_attribution")(
+                compute_equity_factor_attribution
+            )(eq_return_rows, pca["scores"], cfg=ef_cfg)
+            self.conn.execute("DELETE FROM gold_equity_factor_attribution")
+            self._insert("gold_equity_factor_attribution", attribution_rows)
+
+            # ML-5b: Factor-implied return decomposition.
+            self.conn.execute("DELETE FROM gold_equity_factor_implied_return")
+            self._insert(
+                "gold_equity_factor_implied_return",
+                _stage_timed("equity_factor_implied_return")(
+                    compute_equity_factor_implied_return
+                )(attribution_rows, pca["scores"], eq_return_rows, cfg=ef_cfg),
+            )
+
+            dependencies.put("equity_factors", factor_key, factor_tables)
+        else:
+            unchanged("equity_factors")
+        del eq_return_rows
 
         # ML-3: Expanding IRLS logistic recession probability model.
         from fred_pipeline.recession_model import (
@@ -3140,19 +3201,29 @@ class LocalWarehouse:
             rec_cfg = load_recession_model_config()
         except (OSError, ValueError) as exc:
             log.warning("Using default recession model config: %s", exc)
-        self.conn.execute("DELETE FROM gold_recession_probability_daily")
-        self._insert(
-            "gold_recession_probability_daily",
-            _stage_timed("recession_probability")(compute_recession_probability)(
-                model_latest,
-                ns_factor_rows=ns_factor_rows,
-                feature_transform_rows=feature_transform_rows,
-                credit_spread_rows=credit_rows,
-                funding_stress_rows=funding_stress_rows,
-                regime_rows=regime_rows,
-                cfg=rec_cfg,
-            ),
+        from fred_pipeline.recession_model import recession_input_key
+
+        rec_inputs = dict(
+            ns_factor_rows=ns_factor_rows,
+            feature_transform_rows=feature_transform_rows,
+            credit_spread_rows=credit_rows,
+            funding_stress_rows=funding_stress_rows,
+            regime_rows=regime_rows,
+            cfg=rec_cfg,
         )
+        rec_key = recession_input_key(model_latest, **rec_inputs)
+        rec_tables = ("gold_recession_probability_daily",)
+        if dependencies.get("recession", rec_key, rec_tables) is None:
+            self.conn.execute("DELETE FROM gold_recession_probability_daily")
+            self._insert(
+                "gold_recession_probability_daily",
+                _stage_timed("recession_probability")(compute_recession_probability)(
+                    model_latest, **rec_inputs
+                ),
+            )
+            dependencies.put("recession", rec_key, rec_tables)
+        else:
+            unchanged("recession_probability")
 
         # ML-6: Short-horizon inflation forecasting (AR + VAR on CPI/PCE MoM).
         from fred_pipeline.inflation_model import compute_inflation_forecast
@@ -3177,6 +3248,7 @@ class LocalWarehouse:
         # any exception, so an update here that never executes (because an
         # earlier step raised) is exactly the right "don't advance past data
         # a failed build never actually incorporated" behavior.
+        finish_refresh(self, core_plan)
         self._set_build_watermark(new_watermark)
 
         return {
@@ -3366,7 +3438,8 @@ class LocalWarehouse:
             "VALUES (?, ?, ?)",
             (_dt.datetime.now(_dt.timezone.utc).isoformat(), query_hash, caller),
         )
-        self.conn.commit()
+        if not self._defer_commits:
+            self.conn.commit()
 
     def tables(self) -> list[str]:
         cur = self.conn.execute(

@@ -28,6 +28,86 @@ def _config():
     return PipelineConfig(environment=Environment.DEV, fred_api_key="k")
 
 
+def test_postgres_core_gold_noop_revision_extension_and_rollback(
+    postgres_dsn, monkeypatch
+):
+    from tests.test_gold_core_incremental import (
+        CORE_TABLES,
+        seed_rows,
+        silver_row,
+        snapshot,
+    )
+
+    pg = PostgresWarehouse(_config(), dsn=postgres_dsn)
+    try:
+        pg.merge_silver(seed_rows())
+        pg.build_gold()
+        physical = {
+            table: pg.query(f"SELECT ctid::text, xmin::text FROM {table} ORDER BY ctid")
+            for table in CORE_TABLES
+        }
+        pg.build_gold()
+        assert physical == {
+            table: pg.query(f"SELECT ctid::text, xmin::text FROM {table} ORDER BY ctid")
+            for table in CORE_TABLES
+        }
+        for row in (
+            silver_row("INDPRO", "2024-05-12", 42.0, stamp="2024-08-01"),
+            silver_row(
+                "INDPRO", "2024-01-04", 99.0, stamp="2024-09-01", vintage="2024-09-01"
+            ),
+            silver_row("UNRATE", "2024-01-05", None, stamp="2024-10-01"),
+        ):
+            pg.merge_silver([row])
+            prefix = {
+                table: pg.query(
+                    f"SELECT ctid::text, xmin::text FROM {table} WHERE series_id=? AND "
+                    f"{'as_of_date' if table == 'gold_fred_macro_feature_daily' else 'observation_date'} < ? ORDER BY ctid",
+                    (row["series_id"], row["observation_date"]),
+                )
+                for table in CORE_TABLES
+            }
+            pg.build_gold()
+            refreshed_prefix = {
+                table: pg.query(
+                    f"SELECT ctid::text, xmin::text FROM {table} WHERE series_id=? AND "
+                    f"{'as_of_date' if table == 'gold_fred_macro_feature_daily' else 'observation_date'} < ? ORDER BY ctid",
+                    (row["series_id"], row["observation_date"]),
+                )
+                for table in CORE_TABLES
+            }
+            for table, rows in prefix.items():
+                assert all(row in refreshed_prefix[table] for row in rows)
+            incremental = snapshot(pg)
+            pg.build_gold(full=True)
+            assert snapshot(pg) == incremental
+
+        old = snapshot(pg)
+        checkpoints = pg._load_checkpoints("gold_core_features")
+        series_checkpoints = pg._load_checkpoints("gold_core_series")
+        watermark = pg._get_build_watermark()
+        pg.merge_silver([silver_row("INDPRO", "2024-05-13", 50.0, stamp="2024-11-01")])
+        original = pg._rebuild_ecb_fx_reference_rates
+
+        def fail_after_core():
+            raise RuntimeError("injected")
+
+        monkeypatch.setattr(pg, "_rebuild_ecb_fx_reference_rates", fail_after_core)
+        with pytest.raises(RuntimeError, match="injected"):
+            pg.build_gold()
+        assert snapshot(pg) == old
+        assert pg._load_checkpoints("gold_core_features") == checkpoints
+        assert pg._load_checkpoints("gold_core_series") == series_checkpoints
+        assert pg._get_build_watermark() == watermark
+        monkeypatch.setattr(pg, "_rebuild_ecb_fx_reference_rates", original)
+        pg.build_gold()
+        incremental = snapshot(pg)
+        pg.build_gold(full=True)
+        assert snapshot(pg) == incremental
+    finally:
+        pg.close()
+
+
 def _spec(series_id: str, **kwargs) -> SeriesSpec:
     kwargs.setdefault("title", series_id)
     kwargs.setdefault("frequency", "d")

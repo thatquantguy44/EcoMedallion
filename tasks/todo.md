@@ -1,5 +1,8 @@
 # Spec 013 Task Checklist
 
+Performance work: [Spec 018 checklist](spec018_gold_performance.md),
+governed by [the performance spec](../specs/spec018/README.md).
+
 The requested configurable manual job catalog is tracked in
 [dagster_jobs.md](dagster_jobs.md). That implemented slice includes stopped
 schedules and PostgreSQL writer boundaries; the historical acceptance tasks

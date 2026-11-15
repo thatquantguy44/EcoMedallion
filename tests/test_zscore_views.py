@@ -150,6 +150,30 @@ def test_rolling_stats_percentile_min():
         assert pct == pytest.approx(1 / 5 * 100.0)
 
 
+@pytest.mark.parametrize("seed", range(8))
+def test_rolling_stats_matches_independent_window_rank(seed):
+    import random
+
+    rng = random.Random(seed)
+    values = [float(rng.randint(-5, 5)) for _ in range(250)]
+    for window in (1, 3, 12, 120):
+        actual = _rolling_stats(values, window)
+        for i in range(window, len(values)):
+            expected = sum(x <= values[i] for x in values[i + 1 - window : i + 1])
+            assert actual[i][3] == expected / window * 100.0
+
+
+def test_shared_zscore_tables_match_independent_public_outputs():
+    from fred_pipeline.zscore_views import compute_zscore_tables
+
+    rows = _ft_rows_with_z("A", [float(i % 7) for i in range(150)])
+    rows += _ft_rows_with_z("B", [0.0] * 130)
+    rows += _ft_rows_with_z("SHORT", [1.0, 2.0])
+    rolling, heatmap = compute_zscore_tables(rows)
+    assert rolling == compute_fred_series_zscore_rolling(rows)
+    assert heatmap == compute_zscore_heatmap(rows)
+
+
 # ---------------------------------------------------------------------------
 # _expanding_percentile
 # ---------------------------------------------------------------------------

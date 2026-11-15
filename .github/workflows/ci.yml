@@ -102,4 +102,7 @@ jobs:
           cache: pip
       - run: pip install -e '.[postgres]' pytest
       - name: Run PostgreSQL integration tests
-        run: pytest -q tests/test_postgres_warehouse.py
+        run: >-
+          pytest -q tests/test_postgres_warehouse.py
+          tests/test_postgres_benchmark.py tests/test_terminal_benchmark.py
+          tests/test_gold_dependencies.py

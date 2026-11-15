@@ -215,7 +215,9 @@ def latest_by_observation(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]
     )
 
 
-def daily_feature_matrix(latest_rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+def daily_feature_matrix(
+    latest_rows: Iterable[dict[str, Any]], *, max_date: str | date | None = None
+) -> list[dict[str, Any]]:
     """Build a daily, forward-filled feature matrix (pure-Python parity of Gold).
 
     Given *latest-revision* rows (one per series/observation_date), produce one
@@ -237,7 +239,13 @@ def daily_feature_matrix(latest_rows: Iterable[dict[str, Any]]) -> list[dict[str
     if not parsed:
         return []
 
-    max_d = max(p[1] for p in parsed)
+    max_d = (
+        max(p[1] for p in parsed)
+        if max_date is None
+        else max_date
+        if isinstance(max_date, date)
+        else datetime.strptime(str(max_date)[:10], "%Y-%m-%d").date()
+    )
     series_ids = sorted({p[0] for p in parsed})
 
     # Per-series first observation: start each series' daily calendar at its

@@ -16,6 +16,8 @@ import time
 from datetime import date, timedelta
 from typing import Any, Callable, Optional
 
+from fred_pipeline.performance import span
+
 from fred_pipeline.sources.base import (
     HTTPSource,
     RateLimiter as RateLimiter,
@@ -35,7 +37,13 @@ class FredAPIError(SourceError):
 
 def _is_vintage_cap_error(exc: "FredAPIError") -> bool:
     """True for FRED's 400 'exceeded maximum number of vintage dates' error."""
-    return exc.status_code == 400 and "vintage date" in str(exc).lower()
+    message = str(exc).lower()
+    return (
+        exc.status_code == 400
+        and "vintage date" in message
+        and "maximum" in message
+        and "exceed" in message
+    )
 
 
 def _coalesce_observations(observations: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -96,6 +104,7 @@ class FredClient(HTTPSource):
         if not api_key:
             raise FredAPIError("A FRED API key is required (got empty string)")
         self.api_key = api_key
+        self._capped_complete_history: set[str] = set()
         super().__init__(
             base_url=base_url,
             session=session,
@@ -287,7 +296,11 @@ class FredClient(HTTPSource):
     ) -> dict[str, Any]:
         """Fetch the *complete* vintage history, batched under FRED's cap.
 
-        FRED allows at most 2000 vintage dates per observations request. This
+        Try one complete real-time window first at the default batch size.
+        A recognized vintage-cap error uses complete discovery/batching below;
+        smaller explicit sizes always force batching. No latest-only fallback.
+
+        FRED allows at most 2000 vintage dates per observations request. Batching
         enumerates the series' vintage dates and pulls observations in
         contiguous real-time windows of ``batch_size`` vintages each, then
         coalesces adjacent equal-value vintages — which removes the artificial
@@ -296,6 +309,7 @@ class FredClient(HTTPSource):
         """
         if not 1 <= batch_size <= 2000:
             raise ValueError("vintage batch size must be between 1 and 2000")
+        try_direct = batch_size == 2000
         # FRED may include one boundary-state vintage in addition to the dated
         # releases. Reserve its slot rather than requesting 2001 states.
         batch_size = min(batch_size, 1999)
@@ -307,7 +321,43 @@ class FredClient(HTTPSource):
         if units:
             base["units"] = units
 
-        vintages = self.get_vintage_dates(series_id)
+        known_cap = series_id in self._capped_complete_history
+        if try_direct and not known_cap:
+            with span(
+                "fred.complete_history.direct", source="fred", series_id=series_id
+            ) as measurement:
+                try:
+                    return self._observation_pages(
+                        {
+                            **base,
+                            "realtime_start": "1776-07-04",
+                            "realtime_end": "9999-12-31",
+                        }
+                    )
+                except FredAPIError as exc:
+                    if not _is_vintage_cap_error(exc):
+                        raise
+                    self._capped_complete_history.add(series_id)
+                    measurement.outcome("warned")
+        reason = (
+            "known_vintage_cap"
+            if known_cap
+            else "vintage_cap"
+            if try_direct
+            else "explicit_batch_size"
+        )
+        with span(
+            "fred.complete_history.batched",
+            source="fred",
+            series_id=series_id,
+            reason=reason,
+            cache_hit=known_cap,
+        ):
+            return self._all_vintages_batched(series_id, base, batch_size)
+
+    def _all_vintages_batched(self, series_id, base, batch_size):
+        with span("fred.vintage_discovery", source="fred", series_id=series_id):
+            vintages = self.get_vintage_dates(series_id)
         if not vintages:  # brand-new series with no releases yet
             return self._observation_pages(
                 {**base, "realtime_start": "1776-07-04", "realtime_end": "9999-12-31"},

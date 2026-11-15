@@ -1,5 +1,19 @@
 # Implementation Plan: Spec 013 Dagster Orchestration
 
+## Spec 018 core Gold performance
+
+Follow the user-requested [performance spec](../specs/spec018/README.md) and
+[ordered checklist](spec018_gold_performance.md) on
+`perf/spec018-incremental-gold`: shared z-score computation → change-aware core
+Gold/daily extension → PostgreSQL parity → measured validation, followed by the
+approved S1–S4 continuation. Implementation and the full integration suite are
+complete, including final repeat measurements and cleanup. See the
+[continuation results](../specs/spec018/continuation_results.md). Full builds
+remain the correctness oracle. The approved scale/memory/terminal follow-up is
+tracked in the same checklist: memory and terminal work is verified; isolated
+full-warehouse validation awaits additional physical storage. Preserve the
+existing plans below.
+
 ## Configurable manual job slice (2026-11-13)
 
 See [the manual job implementation record](dagster_jobs.md) for the requested

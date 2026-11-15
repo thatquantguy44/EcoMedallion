@@ -15,7 +15,7 @@ import math
 import os
 from bisect import bisect_right
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import date
 from typing import Any
 
@@ -80,7 +80,10 @@ def _irls(
 
         # X^T W X + λI
         XtWX = [
-            [sum(w[i] * X[i][j] * X[i][l] for i in range(n)) for l in range(k)]
+            [
+                sum(w[i] * X[i][j] * X[i][column] for i in range(n))
+                for column in range(k)
+            ]
             for j in range(k)
         ]
         for j in range(k):
@@ -262,37 +265,23 @@ def load_recession_model_config(
 # ---------------------------------------------------------------------------
 
 
-def compute_recession_probability(
-    latest_rows: Iterable[dict[str, Any]],
+def _model_inputs(
+    latest_rows,
     *,
-    ns_factor_rows: list[dict[str, Any]],
-    feature_transform_rows: list[dict[str, Any]],
-    credit_spread_rows: list[dict[str, Any]],
-    funding_stress_rows: list[dict[str, Any]],
-    regime_rows: list[dict[str, Any]],
-    cfg: RecessionModelConfig | None = None,
-) -> list[dict[str, Any]]:
-    """``gold.recession_probability_daily``: one row per USREC date.
-
-    Expanding IRLS logistic regression — re-estimated at each new USREC print.
-    Features assembled PIT-safe: as-of value on-or-before each estimation date.
-
-    Returns [] when USREC is not ingested or has no rows.
-    """
-    if cfg is None:
-        cfg = load_recession_model_config()
-
-    # 1. Extract USREC (monthly, 0/1).
+    ns_factor_rows,
+    feature_transform_rows,
+    credit_spread_rows,
+    funding_stress_rows,
+    regime_rows,
+    cfg,
+):
+    """One extraction contract shared by training and dependency detection."""
     latest_list = list(latest_rows)
     usrec_pairs = _dated_pairs(
         [r for r in latest_list if r.get("series_id") == "USREC"],
         date_field="observation_date",
         value_field="value",
     )
-    if not usrec_pairs:
-        return []
-
-    # 2. Build named feature time series (PIT-safe as-of lookup lists).
     feature_sources: dict[str, list[tuple[date, float]]] = {}
 
     if cfg.ns_slope:
@@ -323,6 +312,71 @@ def compute_recession_probability(
         feature_sources["regime_composite"] = _dated_pairs(
             regime_rows, "observation_date", "composite_score"
         )
+
+    return usrec_pairs, feature_sources
+
+
+def recession_input_key(
+    latest_rows,
+    *,
+    ns_factor_rows,
+    feature_transform_rows,
+    credit_spread_rows,
+    funding_stress_rows,
+    regime_rows,
+    cfg=None,
+):
+    """Hash exactly the labels and as-of features used by historical training."""
+    from fred_pipeline.io.gold_dependencies import fingerprint
+
+    cfg = cfg or load_recession_model_config()
+    labels, sources = _model_inputs(
+        latest_rows,
+        ns_factor_rows=ns_factor_rows,
+        feature_transform_rows=feature_transform_rows,
+        credit_spread_rows=credit_spread_rows,
+        funding_stress_rows=funding_stress_rows,
+        regime_rows=regime_rows,
+        cfg=cfg,
+    )
+    effective = [
+        (day.isoformat(), label, [_asof(pairs, day) for pairs in sources.values()])
+        for day, label in labels
+    ]
+    return fingerprint({"version": 1, "config": asdict(cfg), "inputs": effective})
+
+
+def compute_recession_probability(
+    latest_rows: Iterable[dict[str, Any]],
+    *,
+    ns_factor_rows: list[dict[str, Any]],
+    feature_transform_rows: list[dict[str, Any]],
+    credit_spread_rows: list[dict[str, Any]],
+    funding_stress_rows: list[dict[str, Any]],
+    regime_rows: list[dict[str, Any]],
+    cfg: RecessionModelConfig | None = None,
+) -> list[dict[str, Any]]:
+    """``gold.recession_probability_daily``: one row per USREC date.
+
+    Expanding IRLS logistic regression — re-estimated at each new USREC print.
+    Features assembled PIT-safe: as-of value on-or-before each estimation date.
+
+    Returns [] when USREC is not ingested or has no rows.
+    """
+    if cfg is None:
+        cfg = load_recession_model_config()
+
+    usrec_pairs, feature_sources = _model_inputs(
+        latest_rows,
+        ns_factor_rows=ns_factor_rows,
+        feature_transform_rows=feature_transform_rows,
+        credit_spread_rows=credit_spread_rows,
+        funding_stress_rows=funding_stress_rows,
+        regime_rows=regime_rows,
+        cfg=cfg,
+    )
+    if not usrec_pairs:
+        return []
 
     feature_names = list(feature_sources.keys())
     k = len(feature_names) + 1  # +1 for intercept column
