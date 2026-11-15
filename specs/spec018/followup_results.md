@@ -68,3 +68,65 @@ Artifacts: `data/benchmarks/spec018_terminal_full_catalog/`.
 ```bash
 python scripts/benchmark_terminal_snapshots.py --baseline-ref 69348e5 --candidate-ref e391b59 --as-of 2026-11-15 --repeats 3 --output-dir data/benchmarks/spec018_terminal_full_catalog
 ```
+
+## Memory attribution and object lifetimes
+
+Matched whole-worker diagnostic profiles (same frozen actual-history seed) show
+the increase during Gold computation, before output hashing: legacy peak
+410.1 MiB, pre-follow-up peak 498.5 MiB. GC after hashing does not reset an RSS
+high-water mark. These profiles have per-stage measurement overhead and are
+kept separate from the earlier timing trials.
+
+The core refresh retained a full batch of Python transform dictionaries while
+building the dense native daily panel. Keep grouped native frames instead,
+convert only the current series after the daily write, and release consumed
+groups/the redundant full transform container. A regression test prevents
+materializing transform dictionaries before the daily build finishes.
+
+Three fresh-process profiles per variant, over identical owned clones:
+
+| Measurement | Before median (range), MiB | Final median (range), MiB |
+| --- | ---: | ---: |
+| RSS entering dense daily build | 309.1 (306.1–309.4) | 249.5 (248.8–250.1) |
+| Peak through dense daily build | 382.9 (380.8–384.0) | 329.5 (322.2–330.8) |
+| Peak through complete core refresh | 384.0 (380.8–432.3) | 363.0 (352.5–372.5) |
+
+Profiles stop immediately after core and deliberately roll back; worker clones
+are dropped. Only full, successful builds are used for end-to-end output and
+transaction verification. Native allocation/arena behavior remains variable, so
+these component measurements do not promise a full-warehouse memory ceiling.
+
+## Final successful sample Gold builds
+
+Implementation `9750761`, fixed as-of 2026-11-15, same bounded actual-history
+cohort. Its freshly prepared Gold tables first matched the earlier frozen
+cohort's reference hashes. The final bootstrap, unchanged, append, revision and
+forced-full results match **all 59 Gold data tables** against both saved legacy
+and pre-follow-up controls in every workload.
+
+One diagnostic run with stage/RSS probes: bootstrap 67.656 s, unchanged 4.953 s,
+append 5.218 s, revision 5.660 s, forced full 68.575 s. Probes and different
+workload sequences limit timing/memory comparisons with earlier measurements.
+These are sample Gold builds, not a full-warehouse or provider-extraction run.
+
+The matched bootstrap high-water mark fell from 498.5 MiB to 441.8 MiB. Across
+all five final workloads the process ultimately reached **474.5 MiB** during
+forced full. The preliminary 460 MiB figure was only through revision and is
+superseded. Overall peak remains within the earlier 473.3–479.7 MiB range;
+**an aggregate worker-peak reduction is not established**. The demonstrated
+memory wins are lower checkpoint allocations and repeatably lower dense/core
+phase peaks. Residual peak growth occurs in concurrent terminal/curve work and
+remains a limit to investigate at full scale.
+
+## Verification and delivery
+
+Final local suite: **2,050 passed**, one optional PySpark skip, 18 existing
+`utcnow()` deprecation warnings. PostgreSQL integration used disposable databases.
+Repository pre-commit checks pass. All sample workers and the retained seed have
+been removed; no `fred_bench018_` databases remain.
+
+Full-warehouse bootstrap/unchanged/sparse validation remains blocked by physical
+capacity and needs a separate storage/server target. Keep the PR in draft
+with this explicit outstanding item. The full configured terminal run is
+component evidence and must not be presented as completion of that warehouse
+validation. Record the PR metadata/URL with the protected benchmark files when created.

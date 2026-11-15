@@ -61,6 +61,14 @@ See [follow-up contract](../specs/spec018/validation_followup.md).
 
 - [ ] R1: Full-scale isolated PostgreSQL bootstrap/unchanged/sparse validation.
   - Capacity checked; additional real storage/server pending user input.
-- [ ] R2: Attribute and reduce the measured peak-memory increase; compare outputs.
-- [ ] R3: Remove measured redundant dashboard/benchmark-board computation.
+- [x] R2: Investigate peak memory and reduce verified allocation costs; compare outputs.
+  - Checkpoint allocations and dense/core phase peaks fall; aggregate worker
+    peak remains within the prior range, as recorded in the follow-up evidence.
+- [x] R3: Remove measured redundant dashboard/benchmark-board computation.
+  - Three full-catalog read-only pairs match every output field; 300 dashboard
+    rows, 10,772 spark points, 11 category summaries and 16 board rows.
 - [ ] R4: Final suite/lint, measured evidence, push branch and create PR.
+
+Follow-up validation: **2,050 passed, one optional Spark skip**. See
+[follow-up evidence](../specs/spec018/followup_results.md) for complete terminal
+coverage, memory attribution and the outstanding full-scale storage requirement.

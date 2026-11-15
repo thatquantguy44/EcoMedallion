@@ -9,7 +9,10 @@ Gold/daily extension → PostgreSQL parity → measured validation, followed by 
 approved S1–S4 continuation. Implementation and the full integration suite are
 complete, including final repeat measurements and cleanup. See the
 [continuation results](../specs/spec018/continuation_results.md). Full builds
-remain the correctness oracle. Preserve the existing plans below.
+remain the correctness oracle. The approved scale/memory/terminal follow-up is
+tracked in the same checklist: memory and terminal work is verified; isolated
+full-warehouse validation awaits additional physical storage. Preserve the
+existing plans below.
 
 ## Configurable manual job slice (2026-11-13)
 

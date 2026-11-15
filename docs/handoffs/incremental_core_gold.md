@@ -152,3 +152,29 @@ Telemetry distinguishes `fred.complete_history.direct`,
 include cap recovery, known cap and explicit size. Retry/rate-limit telemetry
 is unchanged. Full vintage coverage, cadence and restatement windows remain
 unchanged. See the [live checks and limits](../../specs/spec018/continuation_results.md).
+
+## Scale, memory and terminal follow-up
+
+Terminal snapshots now calculate only the final strict percentile in linear
+time. They still recompute configuration and as-of/capture-dependent fields on
+each call; no additional cache or freshness rule was introduced. Historical
+percentile series keep their existing algorithm.
+
+Core checkpoint seeding keeps rolling prefixes bounded and uses bounded chunks
+of the reference Welford primitive. Polars retains its cumulative arithmetic.
+Dense daily construction precedes per-series conversion of native transforms
+to Python dictionaries, and consumed groups are released. Serialized checkpoint
+state remains compatible.
+
+The full configured terminal comparison can run against a read-only source
+without warehouse clones:
+
+```bash
+python scripts/benchmark_terminal_snapshots.py --baseline-ref 69348e5 --candidate-ref e391b59 --as-of 2026-11-15 --repeats 3 --output-dir data/benchmarks/spec018_terminal_full_catalog
+```
+
+This captures separate Latest dashboard and as-of-selected Silver board inputs
+in one repeatable-read snapshot, exports source/config revisions, alternates
+workers and compares complete output hashes. It times pure computation only.
+The full 86 GiB warehouse clone/bootstrap comparison still requires additional
+physical storage. See [follow-up evidence](../../specs/spec018/followup_results.md).

@@ -256,7 +256,7 @@ def test_changed_suffix_preserves_old_physical_rows(warehouse, monkeypatch, kind
 def test_polars_defers_transform_dicts_until_after_dense_daily_frame(
     tmp_path, monkeypatch
 ):
-    import polars as pl
+    pl = pytest.importorskip("polars")
     from fred_pipeline.io import local_store
 
     mode, daily, transforms, spreads, revisions = local_store._gold_feature_impls()

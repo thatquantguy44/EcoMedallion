@@ -150,6 +150,8 @@ def test_seed_state_avoids_full_history_accumulator_arrays(mode):
     import tracemalloc
     from fred_pipeline.writer.core_incremental import seed_state
 
+    if mode == "polars":
+        pytest.importorskip("polars")
     raw = rows([i * 0.13 for i in range(120_000)])
     seed_state(raw[:1], mode)  # Exclude optional-library import allocations.
     tracemalloc.start()
