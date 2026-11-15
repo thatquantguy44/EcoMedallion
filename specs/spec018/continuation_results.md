@@ -2,7 +2,7 @@
 
 ## Slice 2: affected dates and saved append state
 
-Candidate: the S2 commit following `62908f7`. The controller exported the working
+Candidate: S2 commit `f6ede22`, following `62908f7`. The controller exported the working
 source before execution. It reused the exact frozen 172,589-row legacy seed
 from [S1](postgres_results.md), then ran the same upgrade/unchanged/append/
 revision/full sequence at the same fixed as-of date. Historical S1 controls
@@ -20,8 +20,8 @@ versus 0.520 seconds previously. No old-revision speedup is claimed.
 Whole builds remain dominated by recession training (62–73 seconds for the
 first four workloads). Their elapsed times were 85.056, 83.384, 88.462 and
 86.858 seconds respectively. S2 alone does not demonstrate an improvement in
-whole-Gold elapsed time. Slice 3 targets the measured repeated training cost. Forced full took 87.464
-seconds. Whole-worker peak RSS was 429.3 MiB, including validation.
+whole-Gold elapsed time. Slice 3 targets the measured repeated training cost.
+Forced full took 87.464 seconds. Whole-worker peak RSS was 429.3 MiB, including validation.
 All 59 Gold data-table hashes matched all three saved controls in all five
 workloads. Protected artifacts: `data/benchmarks/spec018_s2/worker.json`.
 
@@ -104,3 +104,45 @@ The earlier main run used 1,407 FRED calls at 120/minute (~11m44s minimum budget
 and 97 Tiingo calls at 10/minute (~9m42s). Reducing FRED calls can expose Tiingo's
 budget; it cannot justify halving total extraction time. No release/calendar-
 based skipping or higher API limits were added.
+
+## Final verification
+
+Committed implementation: `2412e6a` (S2 `f6ede22`, S3 `ff016ac`). The complete
+suite passes **2,034 tests**, with one optional PySpark skip and 18 existing
+`utcnow()` deprecation warnings. PostgreSQL integration ran in owned disposable
+databases. Materialized Git files avoid the workstation's iCloud placeholder
+manifests; the test export also supplies read-only Git metadata for archive
+checks. Repository pre-commit checks pass.
+
+Two final-code workers reused identical copies of the frozen S1 seed, at
+`--as-of 2026-11-15`, without concurrent repository tests. Every table matched
+all three saved controls in every workload (59 data tables × five workloads ×
+two final repetitions). Controls were not retimed: these are follow-up candidate
+measurements with historical control medians, not newly paired host timings.
+
+Seconds; final median followed by minimum–maximum across two repetitions:
+
+| Workload | Historical baseline median | Final code |
+| --- | ---: | ---: |
+| Bootstrap | 82.905 | 80.330 (79.240–81.419) |
+| Unchanged | 82.810 | 14.025 (13.868–14.183) |
+| One-series append | 90.533 | 13.705 (13.553–13.857) |
+| Old-date revision | 92.872 | 14.173 (14.116–14.231) |
+| Forced full | 88.257 | 80.248 (79.121–81.374) |
+
+Routine elapsed time is approximately **83–85% lower** on this fixed sample.
+Bootstrap/full still run the reference model, and their small differences from
+the controls do not establish a full-build speedup. Initialization was
+0.773–0.812 seconds, outside build times.
+
+Whole-worker peak RSS was **473.3–479.7 MiB**, versus the original
+398.5–421.4 MiB baseline range. This includes validation and all five builds,
+excludes PostgreSQL server memory, and shows a higher peak-memory cost; no
+peak-memory reduction is claimed. The 86 GB live warehouse and full main
+pipeline were not rerun. Shared-host variability and this selected cohort
+prevent a production-runtime guarantee.
+
+Protected artifacts: `data/benchmarks/spec018_final_0/` and
+`data/benchmarks/spec018_final_1/`, including source-revision manifests, worker
+reports and profiles. All owned worker databases and the retained frozen seed
+have been removed after verification. No live warehouse writes were performed.

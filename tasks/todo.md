@@ -1,6 +1,6 @@
 # Spec 013 Task Checklist
 
-Active performance work: [Spec 018 checklist](spec018_gold_performance.md),
+Performance work: [Spec 018 checklist](spec018_gold_performance.md),
 governed by [the performance spec](../specs/spec018/README.md).
 
 The requested configurable manual job catalog is tracked in

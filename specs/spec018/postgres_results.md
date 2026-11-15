@@ -18,8 +18,8 @@ All **59 Gold data tables** matched sorted streaming counts/hashes for all five
 workloads in all three pairs. Internal watermarks and checkpoints are excluded.
 No provider requests or live-warehouse writes were performed. Only owned
 disposable databases were initialized, updated and dropped. A size-bounded
-extra frozen seed is retained for follow-up validation and will be removed at
-the end of the continuation.
+extra frozen seed was retained for follow-up validation and removed after the
+[completed continuation](continuation_results.md#final-verification).
 
 Raw protected artifacts: `data/benchmarks/spec018_pg_20261115_s1b/results.json`
 and adjacent worker/profile files (ignored by Git). Reproduction uses

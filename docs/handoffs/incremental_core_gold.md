@@ -3,14 +3,15 @@
 Last verified: 2026-11-15
 
 [Spec](../../specs/spec018/README.md) ·
-[Measured fixtures](../../specs/spec018/benchmark_results.md)
+[Measured fixtures](../../specs/spec018/benchmark_results.md) ·
+[Continuation results](../../specs/spec018/continuation_results.md)
 
 SQLite and PostgreSQL now refresh six core relations by affected date and series:
 latest observations, revision statistics, daily features, transforms, rolling
-z-scores and the heatmap. Recession and equity consumers also skip expensive work when their complete
-dependencies and configuration are unchanged. Other Gold tables retain their
-existing refresh behavior. Source rate limits, vintage capture, due-date checks, FOMC and ECB
-security eligibility are unchanged.
+z-scores and the heatmap. Recession and equity consumers also skip expensive
+work when their complete dependencies and configuration are unchanged. Other
+Gold tables retain their existing refresh behavior. Source rate limits, vintage
+capture, due-date checks, FOMC and ECB security eligibility are unchanged.
 
 ## Normal operation
 
@@ -50,8 +51,8 @@ The global core state stores the input date frontier, inventory and daily tails.
 Versioned per-series records store bounded rolling/year lookback, cumulative
 sums and expanding state; percentile ranks query the persisted prefix instead
 of storing an unbounded value list. Missing observations advance the raw frontier
-so later missing-to-valid corrections trigger revision recovery. Gold output, checkpoint and watermark
-updates share one transaction. The SQLite query access log honors that deferred
+so later missing-to-valid corrections trigger revision recovery. Gold output,
+checkpoint and watermark updates share one transaction. The SQLite query access log honors that deferred
 commit boundary as PostgreSQL already did; late failures can be retried safely.
 
 Rollback requires reverting application code, not deleting tables or indexes.
@@ -77,14 +78,15 @@ cover only affected batches during an incremental build.
 
 Core algorithm version 2 bootstraps the additional per-series append records.
 Python and Polars preserve their respective reference arithmetic, including
-floating-point cancellation behavior. Recession/equity caching uses separate versioned dependency records; request
-reduction is the next approved slice. Sample speedups do not establish the
-total runtime of the large PostgreSQL pipeline.
+floating-point cancellation behavior. Recession/equity caching uses separate
+versioned dependency records. Complete-history FRED request reduction retains
+vintage and freshness guarantees. Sample speedups do not establish the total
+runtime of the large PostgreSQL pipeline.
 
 ## Representative PostgreSQL comparison
 
 ```bash
-python scripts/benchmark_postgres_gold.py --as-of 2026-11-15 --output-dir data/benchmarks/spec018_postgres --baseline-ref 54371e5 --candidate-ref a7deae3 --repeats 3
+python scripts/benchmark_postgres_gold.py --as-of 2026-11-15 --output-dir data/benchmarks/spec018_postgres_final --baseline-ref 54371e5 --candidate-ref 2412e6a --repeats 3
 ```
 
 The controller reads the configured dev PostgreSQL connection and needs database
@@ -119,7 +121,9 @@ model; an unchanged key skips IRLS and preserves output rows.
 
 Equity prices (Stooq/Tiingo adjusted close), holdings (iShares) and total return
 (Tiingo raw close/dividend/split) have separate dependencies. Source membership
-uses bounded indexed existence checks on changed IDs. Partial total-return runs
+uses bounded indexed existence checks on changed IDs. Shared IDs can
+conservatively invalidate both vendors; raw reads remain source-filtered.
+Partial total-return runs
 read all three fields only for affected tickers. Price reconciliation settings
 are part of the price key. Equity factors include the price generation, complete
 PCA scores and every factor option, so a factor-cache hit also avoids rereading

@@ -142,3 +142,8 @@ the initial whole-series scope; retain its correctness/transaction boundaries.
 Each slice needs controlled measurements, output equivalence, focused tests and
 a verified commit before advancing. Finish with the full suite, disposable
 PostgreSQL integration and repository lint.
+
+All four approved continuation slices are implemented and verified on this
+branch. See [the continuation results](continuation_results.md) for full-suite
+validation, final PostgreSQL timings/output equality, memory costs and live
+FRED request comparisons.

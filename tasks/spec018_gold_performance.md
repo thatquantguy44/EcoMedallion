@@ -23,10 +23,10 @@ Branch: `perf/spec018-incremental-gold`.
   - Files: benchmark script, results/handoff, spec/checklist.
 
 Build sequentially and commit verified slices. Preserve existing Dagster tasks
-in shared plans. Extraction contract changes and model caching remain explicit
-follow-ups in the spec.
+in shared plans. The initial slice kept extraction changes and model caching
+separate; the approved continuation below implements those follow-ups.
 
-Verification: 1,933 passed, one optional Spark skip, with PostgreSQL integration
+Initial verification: 1,933 passed, one optional Spark skip, with PostgreSQL integration
 enabled against disposable databases. Repository pre-commit checks pass.
 Complete baseline/candidate output hashes match for all benchmark workloads.
 See [results](../specs/spec018/benchmark_results.md) and
@@ -47,5 +47,10 @@ Work in order; user authorization covers all four slices on this branch.
   unchanged inputs avoid compute/raw-history reads; invalidation tests.
 - [x] S4: Attribute and eliminate redundant FRED requests with official-source
   validation, unchanged vintage/freshness contracts and request-count tests.
-- [ ] Final: repeat representative comparisons, full integration suite, lint,
+- [x] Final: repeat representative comparisons, full integration suite, lint,
   operator docs and separate verified commits.
+
+Continuation verified: **2,034 passed, one optional Spark skip**; repository
+pre-commit checks pass. Two final-code PostgreSQL repetitions match all 59
+data tables in all five workloads. See [continuation results](../specs/spec018/continuation_results.md)
+for timings, memory costs, live FRED comparisons and cleanup.
