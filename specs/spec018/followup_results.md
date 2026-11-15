@@ -115,8 +115,10 @@ forced full. The preliminary 460 MiB figure was only through revision and is
 superseded. Overall peak remains within the earlier 473.3–479.7 MiB range;
 **an aggregate worker-peak reduction is not established**. The demonstrated
 memory wins are lower checkpoint allocations and repeatably lower dense/core
-phase peaks. Residual peak growth occurs in concurrent terminal/curve work and
-remains a limit to investigate at full scale.
+phase peaks. Remaining high-water marks are first observed at terminal/curve
+stage completions; these coarse probes do not isolate concurrent allocations
+or intervening uninstrumented work. That attribution and a full-scale memory
+ceiling remain open.
 
 ## Verification and delivery
 
