@@ -315,6 +315,13 @@ for a real example of mixing them up and how it was resolved.
 Switching backends changes where data is stored, not how much memory a full
 Gold rebuild needs — see the performance handoff above for that constraint.
 
+Routine SQLite/PostgreSQL builds now skip unchanged core Gold series and share
+rolling calculations between z-score history and the heatmap. See
+[Spec 018](specs/spec018/README.md), the
+[operating notes](docs/handoffs/incremental_core_gold.md), and
+[controlled benchmark results](specs/spec018/benchmark_results.md). The first
+build initializes the new checkpoint; `gold --full` retains the recovery path.
+
 #### Connecting to the local Postgres warehouse
 
 Once `docker compose up -d postgres` has run, the warehouse is reachable at:
@@ -403,7 +410,7 @@ only the flags that differ in meaning are listed per command. (Full detail:
 
 | Command | What it does | Key flags |
 |---|---|---|
-| `gold` | Rebuilds every Gold table from already-persisted Bronze/Silver; see [benchmark as-of semantics](docs/handoffs/benchmark_board_as_of.md) | `--local --db-path`, `--benchmark-as-of` |
+| `gold` | Refreshes Gold from persisted Bronze/Silver, updating changed core series and retaining existing refresh behavior for other outputs; see [incremental core Gold](docs/handoffs/incremental_core_gold.md) and [benchmark as-of semantics](docs/handoffs/benchmark_board_as_of.md) | `--local --db-path`, `--benchmark-as-of`, `--full` |
 | `replay` | Rebuilds Silver (+ Gold, unless `--no-gold`) from archived Bronze payloads — reprocesses raw data already on disk, e.g. after fixing a normalization/DQ bug | `--series`, `--no-gold`, `--local --db-path` |
 
 ### Maintenance / governance (metadata health, not observation data)
@@ -419,7 +426,7 @@ only the flags that differ in meaning are listed per command. (Full detail:
 | Goal | Sequence |
 |---|---|
 | First-ever local run | `validate` → `run --dry-run --series <one id>` (confirm a key/id works cheaply) → `run --local --db-path fred_local.db` |
-| Routine daily refresh | `run --local --db-path fred_local.db` (incremental restate-last-N + full Gold rebuild + release calendar + signed ECB eligible-assets poll, all in one) |
+| Routine daily refresh | `run --local --db-path fred_local.db` (incremental restate-last-N + change-aware core Gold refresh + release calendar + signed ECB eligible-assets poll, all in one) |
 | Large first-time load, rate-limit-safe | `run --local --db-path f.db --full --no-gold --source-workers fred=8,tiingo=1 --source-rate-limits fred=60,tiingo=5` → `gold --local --db-path f.db` (separates slow extraction retries from the one-shot Gold rebuild) |
 | Add a brand-new source/series | edit the manifest (`active: true`) → `validate` → `run --dry-run --series <new id>` → `run --local --db-path fred_local.db` |
 | Grow ETF constituent coverage | `run --local --db-path f.db --series <ETF ticker>` (refresh holdings **and** rebuild Gold, so `gold_index_constituents` reflects today's snapshot before you plan against it) → `price-constituents --db-path f.db --index-etf <ETF> --dry-run` (preview the next batch) → `price-constituents --db-path f.db --index-etf <ETF> --rate-limit-per-minute 5` (pull it) → `gold --local --db-path f.db` (rebuild once more so price-derived tables pick up the new prices) |

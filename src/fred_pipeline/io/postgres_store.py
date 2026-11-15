@@ -691,11 +691,15 @@ class PostgresWarehouse:
         finally:
             self._defer_commits = False
 
-    def _rebuild_gold_latest_observation_sql(self) -> int:
+    def _rebuild_gold_latest_observation_sql(self, *, series_ids=None) -> int:
+        from fred_pipeline.io.gold_core import delete_series, series_predicate
+
+        delete_series(self, "gold_fred_latest_observation", series_ids)
+        clause, params = series_predicate(series_ids)
+        clause = clause.replace("?", "%s")
         with self._pg_conn.cursor() as cur:
-            cur.execute("DELETE FROM gold.fred_latest_observation")
             cur.execute(
-                """
+                f"""
                 INSERT INTO gold.fred_latest_observation (
                     series_id, observation_date, value, realtime_start, realtime_end,
                     is_missing, revision_number, ingested_at
@@ -714,7 +718,7 @@ class PostgresWarehouse:
                             PARTITION BY series_id, observation_date
                             ORDER BY COALESCE(realtime_start, '') DESC, ctid DESC
                         ) AS rn
-                    FROM silver.fred_observation
+                    FROM silver.fred_observation{clause}
                 )
                 SELECT
                     series_id,
@@ -728,11 +732,14 @@ class PostgresWarehouse:
                 FROM ranked
                 WHERE rn = 1
                 ORDER BY series_id, observation_date
-                """
+                """,
+                params,
             )
             return max(cur.rowcount, 0)
 
-    def _rebuild_gold_revision_stats(self, insert: Any, builder: Any) -> int:
+    def _rebuild_gold_revision_stats(
+        self, insert: Any, builder: Any, *, series_ids=None
+    ) -> int:
         """Rebuild revision statistics entirely inside PostgreSQL.
 
         ``insert`` and ``builder`` are accepted for the shared LocalWarehouse
@@ -740,10 +747,14 @@ class PostgresWarehouse:
         Silver vintage to Python was the dominant Gold peak-memory failure.
         """
         del insert, builder
+        from fred_pipeline.io.gold_core import delete_series, series_predicate
+
+        delete_series(self, "gold_fred_revision_stats", series_ids)
+        clause, params = series_predicate(series_ids)
+        clause = clause.replace(" WHERE ", " AND ", 1).replace("?", "%s")
         with self._pg_conn.cursor() as cur:
-            cur.execute("DELETE FROM gold.fred_revision_stats")
             cur.execute(
-                """
+                f"""
                 INSERT INTO gold.fred_revision_stats (
                     series_id, observation_date, revision_count,
                     first_value, first_realtime_start,
@@ -771,7 +782,7 @@ class PostgresWarehouse:
                         ) AS latest_rank
                     FROM silver.fred_observation
                     WHERE COALESCE(is_missing, 0) = 0
-                      AND value IS NOT NULL
+                      AND value IS NOT NULL{clause}
                 ),
                 collapsed AS (
                     SELECT
@@ -803,7 +814,8 @@ class PostgresWarehouse:
                         THEN (latest_value - first_value) / first_value
                     END AS revision_pct
                 FROM collapsed
-                """
+                """,
+                params,
             )
             return max(cur.rowcount, 0)
 
@@ -1132,6 +1144,11 @@ WHERE status = 'approved' AND geo_type = 'country'
 
 
 _POSTGRES_INDEX_SQL = (
+    "CREATE INDEX IF NOT EXISTS ix_gold_daily_sid_date ON gold.fred_macro_feature_daily(series_id, as_of_date)",
+    "CREATE INDEX IF NOT EXISTS ix_gold_transforms_sid_date ON gold.fred_feature_transforms(series_id, observation_date)",
+    "CREATE INDEX IF NOT EXISTS ix_gold_zscore_sid_date ON gold.fred_series_zscore_rolling(series_id, observation_date)",
+    "CREATE INDEX IF NOT EXISTS ix_gold_heatmap_sid_date ON gold.zscore_heatmap(series_id, observation_date)",
+    "CREATE INDEX IF NOT EXISTS ix_gold_revision_sid_date ON gold.fred_revision_stats(series_id, observation_date)",
     "CREATE INDEX IF NOT EXISTS idx_performance_comparison ON audit.run_performance(comparison_key, started_at)",
     "CREATE INDEX IF NOT EXISTS idx_performance_run_span ON audit.run_span(run_id)",
     """

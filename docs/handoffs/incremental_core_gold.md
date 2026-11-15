@@ -1,0 +1,75 @@
+# Incremental core Gold (Spec 018)
+
+Last verified: 2026-11-14
+
+[Spec](../../specs/spec018/README.md) ·
+[Measured fixtures](../../specs/spec018/benchmark_results.md)
+
+SQLite and PostgreSQL now refresh six core relations by affected series:
+latest observations, revision statistics, daily features, transforms, rolling
+z-scores and the heatmap. Other Gold tables continue their existing refresh
+behavior. Source rate limits, vintage capture, due-date checks, FOMC and ECB
+security eligibility are unchanged.
+
+## Normal operation
+
+Use the existing commands and Dagster jobs. No new launch flags are required.
+An unchanged Silver restatement skips core recomputation and row replacement.
+Changed series are recomputed from their complete history, so old revisions and
+expanding statistics remain correct. Both z-score tables share rolling stats.
+
+The daily panel extends when the latest usable input date advances. It carries
+the prior value with a NULL `raw_value` on non-observation days. A wall-clock day
+passing alone does not add z-score observations. A retreating input frontier
+rebuilds the daily panel conservatively.
+
+The first build after this upgrade bootstraps a core checkpoint with a full core
+refresh, even if Gold tables already exist. Warehouse initialization creates five
+supporting indexes if absent; on a large existing database this is a one-time
+cost outside the steady-state benchmark. Plan that initialization as database
+maintenance before judging the first run's performance. The test/benchmark work
+does not apply indexes to the live warehouse.
+
+## Recovery and compatibility
+
+```bash
+python -m fred_pipeline gold --env dev --full
+```
+
+This forces recomputation, ignoring the core checkpoint. Use it after restoring
+tables, manual/out-of-band physical deletions, editing ingestion timestamps or
+suspected checkpoint damage. Missing/incompatible checkpoints also bootstrap
+automatically. Changes to core computation semantics must bump the version in
+`io/gold_core.py`; the hash includes compute mode and z-score windows.
+
+Checkpoint rows live in the existing `gold_incremental_checkpoint` relation.
+The core state stores the input date frontier and one daily tail per series,
+not complete observation histories. Gold output, checkpoint and watermark
+updates share one transaction. The SQLite query access log honors that deferred
+commit boundary as PostgreSQL already did; late failures can be retried safely.
+
+Rollback requires reverting application code, not deleting tables or indexes.
+Earlier code ignores the additional checkpoint entry and can still rebuild Gold.
+
+## Verification and limits
+
+```bash
+python -m pytest -o addopts='' -q tests/test_gold_core_incremental.py tests/test_zscore_views.py tests/test_postgres_warehouse.py
+python scripts/benchmark_gold_core.py --series 24 --observations 3000 --repeats 3 --output candidate.json
+```
+
+The benchmark creates disposable SQLite files and performs no API calls or
+notifications. Compare it against the same script/dependencies/configuration
+with baseline sources, and require complete output hashes to match.
+
+Telemetry now separates `gold.core_change_detection`, `gold.core_features`,
+`gold.core_replace`, `gold.daily_extension`, `gold.daily_frontier_rebuild`,
+`gold.feature_transforms` and `gold.zscore_tables`. An unchanged core feature
+span reports `unchanged`; changed series counts and extension row counts are
+recorded using existing allowlisted fields. Existing latest/revision spans
+cover only affected batches during an incremental build.
+
+This slice deliberately recomputes each affected series' full history. Further
+row-range updates, release-aware extraction and model caching require separate
+equivalence/freshness work after re-profiling. Synthetic speedups do not establish
+the total runtime of the large PostgreSQL pipeline.
