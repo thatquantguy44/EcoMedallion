@@ -39,3 +39,32 @@ are diagnostic timings, not a before/after benchmark. Both callers only use the
 last percentile but compute every historical percentile with repeated slices.
 A linear final rank can preserve the existing strict-rank/first-null contract
 without cache invalidation, as-of or provenance changes.
+
+## Complete configured terminal comparison
+
+Read-only repeatable-read capture: **862,501 Latest dashboard rows** covering all
+300 configured series, and **108,546 as-of-selected Silver benchmark rows**.
+The board capture uses the production capture/vintage selector; its input is
+kept separate from the dashboard's latest-revised input. A PostgreSQL regression
+test verifies that a late revision changes Latest but not an earlier board.
+
+Three alternating source pairs compare `69348e5` against `e391b59`, with identical
+frozen inputs/configuration and `--as-of 2026-11-15`. Every output field hashes
+identically: 300 dashboard rows, 10,772 sparkline points, 11 category summaries
+and 16 benchmark-board rows. These are complete terminal-component inputs, not
+a full Gold/bootstrap/ingestion benchmark.
+
+| Pure computation | Baseline median (range), seconds | Candidate median (range), seconds |
+| --- | ---: | ---: |
+| Dashboard | 45.874 (44.828–46.422) | 0.377 (0.362–0.385) |
+| Benchmark board | 5.988 (5.810–6.232) | 0.089 (0.080–0.096) |
+
+Only the final percentile is calculated, in linear time. Historical statistics,
+strict ties, first-observation nulls, configuration, as-of/capture handling and
+provenance remain unchanged. No cache was needed. Timings exclude capture, input
+loading, configuration loading and hashing; they are not end-to-end run times.
+Artifacts: `data/benchmarks/spec018_terminal_full_catalog/`.
+
+```bash
+python scripts/benchmark_terminal_snapshots.py --baseline-ref 69348e5 --candidate-ref e391b59 --as-of 2026-11-15 --repeats 3 --output-dir data/benchmarks/spec018_terminal_full_catalog
+```

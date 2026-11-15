@@ -206,8 +206,10 @@ def refresh_features(warehouse, plan, *, mode, builders, series_ids, max_date):
                     for _, frame in transformed.group_by(
                         "series_id", maintain_order=True
                     ):
-                        values = frame.to_dicts()
-                        full_transforms[values[0]["series_id"]] = values
+                        # Keep native frames until their series is processed.
+                        # Materializing every dict here overlaps the dense
+                        # daily-frame build and needlessly increases peak RSS.
+                        full_transforms[frame["series_id"][0]] = frame
                 else:
                     for row in transformed:
                         full_transforms.setdefault(row["series_id"], []).append(row)
@@ -259,6 +261,8 @@ def refresh_features(warehouse, plan, *, mode, builders, series_ids, max_date):
                 if outputs is None:
                     with span("gold.feature_transforms"):
                         values = full_transforms.get(sid)
+                        if values is not None and mode == "polars":
+                            values = values.to_dicts()
                         if values is None:
                             transformed = build_transforms(raw)
                             values = (

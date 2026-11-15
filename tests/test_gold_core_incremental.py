@@ -251,3 +251,48 @@ def test_changed_suffix_preserves_old_physical_rows(warehouse, monkeypatch, kind
         )
     warehouse.build_gold()
     assert warehouse.query("SELECT * FROM prefix_mutations WHERE day < ?", (day,)) == []
+
+
+def test_polars_defers_transform_dicts_until_after_dense_daily_frame(
+    tmp_path, monkeypatch
+):
+    import polars as pl
+    from fred_pipeline.io import local_store
+
+    mode, daily, transforms, spreads, revisions = local_store._gold_feature_impls()
+    if mode != "polars":
+        pytest.skip("Polars is optional")
+    daily_finished = []
+    converted = []
+    original = pl.DataFrame.to_dicts
+
+    def measured_daily(*args, **kwargs):
+        frame = daily(*args, **kwargs)
+        daily_finished.append(True)
+        return frame
+
+    def guarded_dicts(frame):
+        if {"mom", "yoy", "zscore", "diff"}.issubset(frame.columns):
+            assert daily_finished, (
+                "do not retain Python transforms during the dense daily build"
+            )
+            converted.append(frame.height)
+        return original(frame)
+
+    monkeypatch.setattr(
+        local_store,
+        "_gold_feature_impls",
+        lambda: (mode, measured_daily, transforms, spreads, revisions),
+    )
+    monkeypatch.setattr(pl.DataFrame, "to_dicts", guarded_dicts)
+    wh = LocalWarehouse(
+        PipelineConfig(environment=Environment.TEST, fred_api_key="k"),
+        db_path=str(tmp_path / "deferred.db"),
+    )
+    try:
+        wh.merge_silver(seed_rows())
+        wh.build_gold()
+        assert len(converted) == 3
+        assert sum(converted) == 390
+    finally:
+        wh.close()
