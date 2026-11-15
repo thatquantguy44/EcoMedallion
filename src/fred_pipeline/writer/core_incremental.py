@@ -1,6 +1,7 @@
 """Bounded append state with the same arithmetic as each full Gold builder."""
 
 from bisect import bisect_left
+from collections import deque
 from copy import deepcopy
 from datetime import date, timedelta
 import math
@@ -35,7 +36,9 @@ def tail(pairs):
     cutoff = (
         date.fromisoformat(pairs[-1][0]) - timedelta(days=365 + YOY_TOLERANCE_DAYS)
     ).isoformat()
-    first = min(max(0, len(pairs) - WINDOW), bisect_left([d for d, _ in pairs], cutoff))
+    first = min(
+        max(0, len(pairs) - WINDOW), bisect_left(pairs, cutoff, key=lambda p: p[0])
+    )
     return [list(p) for p in pairs[first:]]
 
 
@@ -78,18 +81,28 @@ def seed_state(raw, mode):
         "lookback": tail(pairs),
         "values": values[-WINDOW:],
     }
-    prefixes = [0.0]
-    squares = [0.0]
+    prefixes = deque([0.0], maxlen=WINDOW)
+    squares = deque([0.0], maxlen=WINDOW)
+    total = total_sq = 0.0
+    resumable = True
     for v in values:
-        prefixes.append(prefixes[-1] + v)
-        squares.append(squares[-1] + v * v)
+        total += v
+        total_sq += v * v
+        prefixes.append(total)
+        squares.append(total_sq)
+        resumable = (
+            resumable
+            and math.isfinite(v)
+            and math.isfinite(total)
+            and math.isfinite(total_sq)
+        )
     state.update(
-        prefix=prefixes[-WINDOW:],
-        prefix_sq=squares[-WINDOW:],
-        total=prefixes[-1],
-        total_sq=squares[-1],
+        prefix=list(prefixes),
+        prefix_sq=list(squares),
+        total=total,
+        total_sq=total_sq,
     )
-    state["resumable"] = all(math.isfinite(v) for v in values + prefixes + squares)
+    state["resumable"] = resumable
     if mode == "polars" and values:
         import polars as pl
 
@@ -100,9 +113,13 @@ def seed_state(raw, mode):
         state["feature_total"] = prefixes[-1]
         state["feature_sq"] = squares[-1]
     if mode == "python":
-        state["moment"] = resume_expanding_mean_std(
-            init_expanding_mean_std_state(), values
-        )[0]
+        moment = init_expanding_mean_std_state()
+        # Keep the reference arithmetic while discarding bounded output chunks;
+        # checkpoint construction only needs the final accumulator, not every
+        # historical mean and standard deviation.
+        for start in range(0, len(values), 256):
+            moment = resume_expanding_mean_std(moment, values[start : start + 256])[0]
+        state["moment"] = moment
     return state
 
 

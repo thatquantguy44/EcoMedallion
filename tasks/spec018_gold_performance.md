@@ -54,3 +54,13 @@ Continuation verified: **2,034 passed, one optional Spark skip**; repository
 pre-commit checks pass. Two final-code PostgreSQL repetitions match all 59
 data tables in all five workloads. See [continuation results](../specs/spec018/continuation_results.md)
 for timings, memory costs, live FRED comparisons and cleanup.
+
+## Approved scale/memory/terminal follow-up
+
+See [follow-up contract](../specs/spec018/validation_followup.md).
+
+- [ ] R1: Full-scale isolated PostgreSQL bootstrap/unchanged/sparse validation.
+  - Capacity checked; additional real storage/server pending user input.
+- [ ] R2: Attribute and reduce the measured peak-memory increase; compare outputs.
+- [ ] R3: Remove measured redundant dashboard/benchmark-board computation.
+- [ ] R4: Final suite/lint, measured evidence, push branch and create PR.

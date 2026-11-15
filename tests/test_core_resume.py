@@ -143,3 +143,21 @@ def test_unsupported_append_requests_reference_fallback(kind):
         suffix = [{**raw[20], "value": float("inf")}]
     with pytest.raises(CannotResume):
         resume_series(suffix, state, "python", lambda value: 20)
+
+
+@pytest.mark.parametrize("mode", ["python", "polars"])
+def test_seed_state_avoids_full_history_accumulator_arrays(mode):
+    import tracemalloc
+    from fred_pipeline.writer.core_incremental import seed_state
+
+    raw = rows([i * 0.13 for i in range(120_000)])
+    seed_state(raw[:1], mode)  # Exclude optional-library import allocations.
+    tracemalloc.start()
+    try:
+        state = seed_state(raw, mode)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert state["n"] == len(raw)
+    assert len(state["prefix"]) == 120
+    assert peak < 16 * 1024**2, f"Checkpoint seeding allocated {peak:,} bytes"
