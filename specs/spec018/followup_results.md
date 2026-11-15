@@ -129,4 +129,7 @@ Full-warehouse bootstrap/unchanged/sparse validation remains blocked by physical
 capacity and needs a separate storage/server target. Keep the PR in draft
 with this explicit outstanding item. The full configured terminal run is
 component evidence and must not be presented as completion of that warehouse
-validation. Record the PR metadata/URL with the protected benchmark files when created.
+validation. Draft PR created against main; its metadata/URL is recorded in
+`data/benchmarks/spec018_followup/pr.json` (protected, ignored). The existing
+PostgreSQL CI job now exercises the comparison and dependency cases; its exact
+88-test selection also passes locally.

@@ -67,7 +67,10 @@ See [follow-up contract](../specs/spec018/validation_followup.md).
 - [x] R3: Remove measured redundant dashboard/benchmark-board computation.
   - Three full-catalog read-only pairs match every output field; 300 dashboard
     rows, 10,772 spark points, 11 category summaries and 16 board rows.
-- [ ] R4: Final suite/lint, measured evidence, push branch and create PR.
+- [x] R4: Final suite/lint, measured evidence, push branch and create PR.
+  - Draft PR created against main; full-scale validation remains explicitly
+    pending storage. PR metadata/URL is in protected benchmark artifacts.
+  - Expanded PostgreSQL CI selection passes locally: 88 tests.
 
 Follow-up validation: **2,050 passed, one optional Spark skip**. See
 [follow-up evidence](../specs/spec018/followup_results.md) for complete terminal
