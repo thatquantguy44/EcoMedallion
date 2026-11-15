@@ -213,6 +213,9 @@ def refresh_features(warehouse, plan, *, mode, builders, series_ids, max_date):
                 else:
                     for row in transformed:
                         full_transforms.setdefault(row["series_id"], []).append(row)
+                # The grouped frames/lists own the remaining inputs; the
+                # already-written full transform container is no longer needed.
+                transformed = None
             if plan.full:
                 with span("gold.daily_feature_matrix"):
                     insert(FEATURE_TABLES[0], build_daily(rows, max_date=max_date))
@@ -260,7 +263,7 @@ def refresh_features(warehouse, plan, *, mode, builders, series_ids, max_date):
                         ) + raw
                 if outputs is None:
                     with span("gold.feature_transforms"):
-                        values = full_transforms.get(sid)
+                        values = full_transforms.pop(sid, None)
                         if values is not None and mode == "polars":
                             values = values.to_dicts()
                         if values is None:
