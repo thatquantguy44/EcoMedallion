@@ -131,6 +131,18 @@ def _expanding_percentile(values: list[float]) -> list[float | None]:
     return out
 
 
+def _latest_percentile(values: list[float]) -> float | None:
+    """Final strict rank, exactly as in `_expanding_percentile`, in O(n).
+
+    Snapshot consumers do not need all historical ranks. Keep the terminal
+    definition (strict less-than / n-1), distinct from the heatmap's CDF.
+    """
+    if len(values) < 2:
+        return None
+    latest = values[-1]
+    return sum(1 for value in values if value < latest) / (len(values) - 1)
+
+
 # ---- dimensions -------------------------------------------------------------
 
 
@@ -719,7 +731,7 @@ def compute_macro_dashboard(
         yoy = _pct_change(latest_v, _year_ago_value(dates, values, i))
         means, stds = _expanding_mean_std(values)
         zscore = ((latest_v - means[i]) / stds[i]) if stds[i] else None
-        percentile = _expanding_percentile(values)[i]
+        percentile = _latest_percentile(values)
 
         window = values[max(0, i - e.surprise_window) : i]  # excludes latest
         surprise = surprise_z = None
@@ -1223,7 +1235,7 @@ def compute_benchmark_rate_board(
                 "trend": trend,
                 "spread_to_benchmark_bps": spread_bps,
                 "zscore": ((latest_v - means[i]) / stds[i]) if stds[i] else None,
-                "percentile": _expanding_percentile(values)[i],
+                "percentile": _latest_percentile(values),
                 "regime": regime,
                 "staleness_days": (board_date - latest_d).days,
                 "source": latest_meta.get("source"),
