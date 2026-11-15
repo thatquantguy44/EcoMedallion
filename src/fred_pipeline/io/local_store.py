@@ -1156,20 +1156,19 @@ class LocalWarehouse:
 
     @timed("gold.read_latest_subset", log_completion=False, count_result="rows")
     def _read_gold_latest_subset(
-        self, *, series_ids: Sequence[str]
+        self, *, series_ids: Sequence[str], start_dates=None
     ) -> list[dict[str, Any]]:
         """Read a projected, explicitly bounded slice of materialized Latest."""
         ids = tuple(dict.fromkeys(series_ids))
         if not ids:
             return []
-        placeholders = ", ".join("?" for _ in ids)
+        clause, params = series_predicate(ids, start_dates)
         rows = self.query(
             "SELECT series_id, observation_date, value, realtime_start, "
             "realtime_end, is_missing, revision_number, ingested_at "
-            "FROM gold_fred_latest_observation "
-            f"WHERE series_id IN ({placeholders}) "
+            "FROM gold_fred_latest_observation " + clause + " "
             "ORDER BY series_id, observation_date",
-            ids,
+            params,
         )
         for row in rows:
             row["is_missing"] = bool(row.get("is_missing"))
@@ -1274,7 +1273,7 @@ class LocalWarehouse:
         return rows
 
     def _rebuild_gold_revision_stats(
-        self, insert: Any, builder: Any, *, series_ids=None
+        self, insert: Any, builder: Any, *, series_ids=None, start_dates=None
     ) -> int:
         """Reference revision-stat rebuild for SQLite.
 
@@ -1283,7 +1282,7 @@ class LocalWarehouse:
         reference path makes the shared orchestration and SQLite behavior
         output-compatible.
         """
-        clause, params = series_predicate(series_ids)
+        clause, params = series_predicate(series_ids, start_dates)
         rows = self.query(
             "SELECT series_id, observation_date, realtime_start, value, "
             "is_missing, revision_number FROM silver_fred_observation" + clause,
@@ -1293,7 +1292,7 @@ class LocalWarehouse:
             row["is_missing"] = bool(row.get("is_missing"))
         if hasattr(self, "_gold_silver_rows_read"):
             self._gold_silver_rows_read += len(rows)
-        delete_series(self, "gold_fred_revision_stats", series_ids)
+        delete_series(self, "gold_fred_revision_stats", series_ids, start_dates)
         return insert("gold_fred_revision_stats", builder(rows))
 
     def _rebuild_ecb_fx_reference_rates(self) -> int:
@@ -1318,10 +1317,12 @@ class LocalWarehouse:
             "gold_ecb_fx_reference_rate", compute_ecb_fx_reference_rates(rows)
         )
 
-    def _rebuild_gold_latest_observation_sql(self, *, series_ids=None) -> int:
+    def _rebuild_gold_latest_observation_sql(
+        self, *, series_ids=None, start_dates=None
+    ) -> int:
         """Rebuild latest-revision observations with a set-based window query."""
-        delete_series(self, "gold_fred_latest_observation", series_ids)
-        clause, params = series_predicate(series_ids)
+        delete_series(self, "gold_fred_latest_observation", series_ids, start_dates)
+        clause, params = series_predicate(series_ids, start_dates)
         cur = self.conn.execute(
             f"""
             INSERT INTO gold_fred_latest_observation (
@@ -1430,14 +1431,32 @@ class LocalWarehouse:
         ).fetchall()
         return {r["series_id"]: r["max_ingested"] for r in rows}
 
-    def _load_checkpoints(self, table_name: str) -> dict[str, dict[str, Any]]:
+    def _load_checkpoints(
+        self, table_name: str, *, entity_keys=None
+    ) -> dict[str, dict[str, Any]]:
         """All checkpoint rows for one Gold table, batch-read (not one query
         per entity). ``{entity_key: {"frontier_date", "state", "config_hash"}}``."""
-        rows = self.conn.execute(
-            "SELECT entity_key, frontier_date, state_json, config_hash "
-            "FROM gold_incremental_checkpoint WHERE table_name = ?",
-            (table_name,),
-        ).fetchall()
+        if entity_keys is not None:
+            if not entity_keys:
+                return {}
+            from fred_pipeline.io.gold_core import batches
+
+            rows = []
+            for batch in batches(entity_keys):
+                placeholders = ",".join("?" for _ in batch)
+                rows.extend(
+                    self.conn.execute(
+                        "SELECT entity_key, frontier_date, state_json, config_hash "
+                        f"FROM gold_incremental_checkpoint WHERE table_name = ? AND entity_key IN ({placeholders})",
+                        (table_name, *batch),
+                    ).fetchall()
+                )
+        else:
+            rows = self.conn.execute(
+                "SELECT entity_key, frontier_date, state_json, config_hash "
+                "FROM gold_incremental_checkpoint WHERE table_name = ?",
+                (table_name,),
+            ).fetchall()
         return {
             r["entity_key"]: {
                 "frontier_date": r["frontier_date"],
@@ -2308,7 +2327,7 @@ class LocalWarehouse:
             for batch in batches(core_plan.series_ids):
                 _stage_timed("latest_observation_sql")(
                     self._rebuild_gold_latest_observation_sql
-                )(series_ids=batch)
+                )(series_ids=batch, start_dates=core_plan.touched)
 
         # daily forward-filled feature matrix; quant transforms (mom/yoy/diff/
         # zscore); curve spreads; revision-magnitude stats. Prefers the
@@ -2333,8 +2352,16 @@ class LocalWarehouse:
             retained_transform_ids.update(fd.series_id for fd in ml_cfg.features)
 
         bounded_latest = getattr(self, "_bounded_gold_memory", False)
-        (latest_series_ids, latest_min_date, latest_max_date, latest_row_count) = (
-            _stage_timed("latest_inventory")(self._gold_latest_inventory)()
+        cached_inventory = (
+            core_plan.previous.get("inventory")
+            if not core_plan.full and not core_plan.touched
+            else None
+        )
+        inventory = _stage_timed("latest_inventory")(
+            lambda: cached_inventory or self._gold_latest_inventory()
+        )()
+        latest_series_ids, latest_min_date, latest_max_date, latest_row_count = (
+            inventory
         )
         if bounded_latest:
             latest = []
@@ -2355,6 +2382,7 @@ class LocalWarehouse:
             series_ids=latest_series_ids,
             max_date=latest_max_date,
         )
+        core_plan.state["inventory"] = list(inventory)
         # Read stored curated transforms even if their series was unchanged.
         # Python fallback historically exposes the complete transform input.
         if mode == "python" and not bounded_latest:
@@ -2493,7 +2521,10 @@ class LocalWarehouse:
         else:
             for batch in batches(core_plan.series_ids):
                 _stage_timed("revision_stats")(self._rebuild_gold_revision_stats)(
-                    insert, build_revision_stats, series_ids=batch
+                    insert,
+                    build_revision_stats,
+                    series_ids=batch,
+                    start_dates=core_plan.touched,
                 )
         _stage_timed("ecb_fx_reference_rates")(self._rebuild_ecb_fx_reference_rates)()
 

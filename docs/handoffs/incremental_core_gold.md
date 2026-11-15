@@ -5,7 +5,7 @@ Last verified: 2026-11-15
 [Spec](../../specs/spec018/README.md) ·
 [Measured fixtures](../../specs/spec018/benchmark_results.md)
 
-SQLite and PostgreSQL now refresh six core relations by affected series:
+SQLite and PostgreSQL now refresh six core relations by affected date and series:
 latest observations, revision statistics, daily features, transforms, rolling
 z-scores and the heatmap. Other Gold tables continue their existing refresh
 behavior. Source rate limits, vintage capture, due-date checks, FOMC and ECB
@@ -15,8 +15,10 @@ security eligibility are unchanged.
 
 Use the existing commands and Dagster jobs. No new launch flags are required.
 An unchanged Silver restatement skips core recomputation and row replacement.
-Changed series are recomputed from their complete history, so old revisions and
-expanding statistics remain correct. Both z-score tables share rolling stats.
+Strict appends resume bounded saved statistics and write only new observations.
+Old revisions/backfills recompute the affected series from its complete history,
+but replace only rows on or after the earliest changed date. Both z-score tables
+share rolling stats. Unsupported numeric/bulk appends use the reference path.
 
 The daily panel extends when the latest usable input date advances. It carries
 the prior value with a NULL `raw_value` on non-observation days. A wall-clock day
@@ -43,8 +45,11 @@ automatically. Changes to core computation semantics must bump the version in
 `io/gold_core.py`; the hash includes compute mode and z-score windows.
 
 Checkpoint rows live in the existing `gold_incremental_checkpoint` relation.
-The core state stores the input date frontier and one daily tail per series,
-not complete observation histories. Gold output, checkpoint and watermark
+The global core state stores the input date frontier, inventory and daily tails.
+Versioned per-series records store bounded rolling/year lookback, cumulative
+sums and expanding state; percentile ranks query the persisted prefix instead
+of storing an unbounded value list. Missing observations advance the raw frontier
+so later missing-to-valid corrections trigger revision recovery. Gold output, checkpoint and watermark
 updates share one transaction. The SQLite query access log honors that deferred
 commit boundary as PostgreSQL already did; late failures can be retried safely.
 
@@ -69,10 +74,11 @@ span reports `unchanged`; changed series counts and extension row counts are
 recorded using existing allowlisted fields. Existing latest/revision spans
 cover only affected batches during an incremental build.
 
-This slice deliberately recomputes each affected series' full history. Further
-row-range updates, release-aware extraction and model caching require separate
-equivalence/freshness work after re-profiling. Synthetic speedups do not establish
-the total runtime of the large PostgreSQL pipeline.
+Core algorithm version 2 bootstraps the additional per-series append records.
+Python and Polars preserve their respective reference arithmetic, including
+floating-point cancellation behavior. Recession/equity caching and request
+reduction are the next approved slices. Sample speedups do not establish the
+total runtime of the large PostgreSQL pipeline.
 
 ## Representative PostgreSQL comparison
 

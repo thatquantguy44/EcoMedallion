@@ -59,13 +59,32 @@ def test_postgres_core_gold_noop_revision_extension_and_rollback(
             silver_row("UNRATE", "2024-01-05", None, stamp="2024-10-01"),
         ):
             pg.merge_silver([row])
+            prefix = {
+                table: pg.query(
+                    f"SELECT ctid::text, xmin::text FROM {table} WHERE series_id=? AND "
+                    f"{'as_of_date' if table == 'gold_fred_macro_feature_daily' else 'observation_date'} < ? ORDER BY ctid",
+                    (row["series_id"], row["observation_date"]),
+                )
+                for table in CORE_TABLES
+            }
             pg.build_gold()
+            refreshed_prefix = {
+                table: pg.query(
+                    f"SELECT ctid::text, xmin::text FROM {table} WHERE series_id=? AND "
+                    f"{'as_of_date' if table == 'gold_fred_macro_feature_daily' else 'observation_date'} < ? ORDER BY ctid",
+                    (row["series_id"], row["observation_date"]),
+                )
+                for table in CORE_TABLES
+            }
+            for table, rows in prefix.items():
+                assert all(row in refreshed_prefix[table] for row in rows)
             incremental = snapshot(pg)
             pg.build_gold(full=True)
             assert snapshot(pg) == incremental
 
         old = snapshot(pg)
         checkpoints = pg._load_checkpoints("gold_core_features")
+        series_checkpoints = pg._load_checkpoints("gold_core_series")
         watermark = pg._get_build_watermark()
         pg.merge_silver([silver_row("INDPRO", "2024-05-13", 50.0, stamp="2024-11-01")])
         original = pg._rebuild_ecb_fx_reference_rates
@@ -78,6 +97,7 @@ def test_postgres_core_gold_noop_revision_extension_and_rollback(
             pg.build_gold()
         assert snapshot(pg) == old
         assert pg._load_checkpoints("gold_core_features") == checkpoints
+        assert pg._load_checkpoints("gold_core_series") == series_checkpoints
         assert pg._get_build_watermark() == watermark
         monkeypatch.setattr(pg, "_rebuild_ecb_fx_reference_rates", original)
         pg.build_gold()

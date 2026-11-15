@@ -105,6 +105,7 @@ def test_unchanged_build_does_not_mutate_any_core_rows(warehouse, monkeypatch):
     monkeypatch.setattr(
         "fred_pipeline.io.gold_core.compute_zscore_tables", unexpected_compute
     )
+    monkeypatch.setattr(warehouse, "_gold_latest_inventory", unexpected_compute)
     warehouse.build_gold()
     assert snapshot(warehouse, CORE_TABLES + ("gold_ml_feature_matrix",)) == before
     assert warehouse.query("SELECT * FROM core_mutations") == []
@@ -145,6 +146,7 @@ def test_failed_refresh_rolls_back_core_and_checkpoint_then_retries(
     warehouse.build_gold()
     old = snapshot(warehouse)
     old_checkpoints = warehouse._load_checkpoints("gold_core_features")
+    old_series = warehouse._load_checkpoints("gold_core_series")
     warehouse.merge_silver(
         [silver_row("INDPRO", "2024-05-10", 50.0, stamp="2024-08-01")]
     )
@@ -158,6 +160,7 @@ def test_failed_refresh_rolls_back_core_and_checkpoint_then_retries(
         warehouse.build_gold()
     assert snapshot(warehouse) == old
     assert warehouse._load_checkpoints("gold_core_features") == old_checkpoints
+    assert warehouse._load_checkpoints("gold_core_series") == old_series
     monkeypatch.setattr(warehouse, "_rebuild_ecb_fx_reference_rates", original)
     warehouse.build_gold()
     incremental = snapshot(warehouse)
@@ -192,3 +195,59 @@ def test_forced_full_recovers_a_corrupt_core_checkpoint(warehouse):
     warehouse.conn.commit()
     warehouse.build_gold(full=True)
     assert snapshot(warehouse) == expected
+
+
+def test_missing_append_then_valid_correction_uses_revision_path(
+    warehouse, monkeypatch
+):
+    warehouse.build_gold()
+    warehouse.merge_silver(
+        [silver_row("INDPRO", "2024-05-12", None, stamp="2024-08-01")]
+    )
+    warehouse.build_gold()
+    state = warehouse._load_checkpoints("gold_core_series")["INDPRO"]["state"]
+    assert state["frontier"] == "2024-05-12"
+    warehouse.merge_silver(
+        [silver_row("INDPRO", "2024-05-12", 42.0, stamp="2024-09-01")]
+    )
+
+    def not_an_append(*args, **kwargs):
+        raise AssertionError("a missing-to-valid correction is a revision")
+
+    monkeypatch.setattr(
+        "fred_pipeline.writer.core_incremental.resume_series", not_an_append
+    )
+    warehouse.build_gold()
+    incremental = snapshot(warehouse)
+    warehouse.build_gold(full=True)
+    assert snapshot(warehouse) == incremental
+
+
+@pytest.mark.parametrize("kind", ["append", "revision"])
+def test_changed_suffix_preserves_old_physical_rows(warehouse, monkeypatch, kind):
+    warehouse.build_gold()
+    warehouse.conn.execute("CREATE TABLE prefix_mutations (day TEXT)")
+    for table in CORE_TABLES:
+        column = (
+            "as_of_date"
+            if table == "gold_fred_macro_feature_daily"
+            else "observation_date"
+        )
+        warehouse.conn.execute(
+            f"CREATE TRIGGER prefix_{table} AFTER DELETE ON {table} "
+            f"WHEN OLD.series_id='INDPRO' BEGIN INSERT INTO prefix_mutations VALUES (OLD.{column}); END"
+        )
+    warehouse.conn.commit()
+    day = "2024-05-12" if kind == "append" else "2024-03-15"
+    warehouse.merge_silver([silver_row("INDPRO", day, 42.0, stamp="2024-08-01")])
+    if kind == "append":
+
+        def full_compute_is_not_an_append(*args, **kwargs):
+            raise AssertionError("strict append must use saved state")
+
+        monkeypatch.setattr(
+            "fred_pipeline.io.gold_core.compute_zscore_tables",
+            full_compute_is_not_an_append,
+        )
+    warehouse.build_gold()
+    assert warehouse.query("SELECT * FROM prefix_mutations WHERE day < ?", (day,)) == []

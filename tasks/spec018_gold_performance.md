@@ -41,7 +41,7 @@ Work in order; user authorization covers all four slices on this branch.
   complete output comparison and an honest result record.
   - Verified: three paired repetitions; all 59 Gold data tables match in all
     five workloads. See [PostgreSQL results](../specs/spec018/postgres_results.md).
-- [ ] S2: Affected-date core updates with exact append state/lookback and safe
+- [x] S2: Affected-date core updates with exact append state/lookback and safe
   revision fallback; SQLite/PostgreSQL/full equivalence and rollback tests.
 - [ ] S3: Dependency/configuration-aware recession and equity skip paths;
   unchanged inputs avoid compute/raw-history reads; invalidation tests.

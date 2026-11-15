@@ -510,22 +510,24 @@ class PostgresWarehouse:
 
     @timed("gold.read_latest_subset", log_completion=False, count_result="rows")
     def _read_gold_latest_subset(
-        self, *, series_ids: Sequence[str]
+        self, *, series_ids: Sequence[str], start_dates=None
     ) -> list[dict[str, Any]]:
         """Read one bounded Latest slice without using client ``fetchall()``."""
         ids = tuple(dict.fromkeys(series_ids))
         if not ids:
             return []
-        placeholders = ", ".join("%s" for _ in ids)
+        from fred_pipeline.io.gold_core import series_predicate
+
+        clause, params = series_predicate(ids, start_dates)
+        clause = clause.replace("?", "%s")
         with self._pg_conn.cursor(name="gold_latest_subset") as cur:
             cur.itersize = 10_000
             cur.execute(
                 "SELECT series_id, observation_date, value, realtime_start, "
                 "realtime_end, is_missing, revision_number, ingested_at "
-                "FROM gold.fred_latest_observation "
-                f"WHERE series_id IN ({placeholders}) "
+                "FROM gold.fred_latest_observation " + clause + " "
                 "ORDER BY series_id, observation_date",
-                ids,
+                params,
             )
             rows = [dict(row) for row in cur]
         for row in rows:
@@ -691,11 +693,13 @@ class PostgresWarehouse:
         finally:
             self._defer_commits = False
 
-    def _rebuild_gold_latest_observation_sql(self, *, series_ids=None) -> int:
+    def _rebuild_gold_latest_observation_sql(
+        self, *, series_ids=None, start_dates=None
+    ) -> int:
         from fred_pipeline.io.gold_core import delete_series, series_predicate
 
-        delete_series(self, "gold_fred_latest_observation", series_ids)
-        clause, params = series_predicate(series_ids)
+        delete_series(self, "gold_fred_latest_observation", series_ids, start_dates)
+        clause, params = series_predicate(series_ids, start_dates)
         clause = clause.replace("?", "%s")
         with self._pg_conn.cursor() as cur:
             cur.execute(
@@ -738,7 +742,7 @@ class PostgresWarehouse:
             return max(cur.rowcount, 0)
 
     def _rebuild_gold_revision_stats(
-        self, insert: Any, builder: Any, *, series_ids=None
+        self, insert: Any, builder: Any, *, series_ids=None, start_dates=None
     ) -> int:
         """Rebuild revision statistics entirely inside PostgreSQL.
 
@@ -749,8 +753,8 @@ class PostgresWarehouse:
         del insert, builder
         from fred_pipeline.io.gold_core import delete_series, series_predicate
 
-        delete_series(self, "gold_fred_revision_stats", series_ids)
-        clause, params = series_predicate(series_ids)
+        delete_series(self, "gold_fred_revision_stats", series_ids, start_dates)
+        clause, params = series_predicate(series_ids, start_dates)
         clause = clause.replace(" WHERE ", " AND ", 1).replace("?", "%s")
         with self._pg_conn.cursor() as cur:
             cur.execute(

@@ -156,9 +156,13 @@ def compute_zscore_heatmap(
 def compute_zscore_tables(
     feature_transform_rows: list[dict[str, Any]],
     windows: tuple[int, ...] = ZSCORE_WINDOWS,
+    *,
+    start_date: str | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Build both representations using the same grouping and rolling stats."""
-    return _compute_zscore_tables(feature_transform_rows, windows)
+    return _compute_zscore_tables(
+        feature_transform_rows, windows, start_date=start_date
+    )
 
 
 def _compute_zscore_tables(
@@ -167,6 +171,7 @@ def _compute_zscore_tables(
     *,
     rolling: bool = True,
     heatmap: bool = True,
+    start_date: str | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     exp_z: dict[tuple[str, str], float | None] = {}
     for r in feature_transform_rows if heatmap else ():
@@ -187,7 +192,7 @@ def _compute_zscore_tables(
         if rolling:
             for w, stats in stats_by_window.items():
                 for i, stat in enumerate(stats):
-                    if stat is None:
+                    if stat is None or (start_date and pairs[i][0] < start_date):
                         continue
                     change, pct_change, zscore, pct = stat
                     rolling_rows.append(
@@ -207,6 +212,8 @@ def _compute_zscore_tables(
         exp_pct = _expanding_percentile(values)
 
         for i, (d, v) in enumerate(pairs):
+            if start_date and d < start_date:
+                continue
             row: dict[str, Any] = {
                 "series_id": sid,
                 "observation_date": d,
