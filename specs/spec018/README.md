@@ -111,3 +111,34 @@ rebuild as a recovery path. Additive test/local indexes and checkpoint reuse
 are included. Never edit vendor files, send live notifications, raise API limits,
 change production schedules or mutate the live warehouse for a benchmark.
 Deployment and production maintenance are separate work.
+
+## Approved continuation (2026-11-15)
+
+The user requested these four slices on this branch, in order. This extends
+the initial whole-series scope; retain its correctness/transaction boundaries.
+
+1. **PostgreSQL measurement.** Capture complete selected histories and metadata
+   from a fixed read-only snapshot into an owned disposable seed. Compare
+   baseline `54371e5` and the initial Spec 018 implementation using identical
+   clones. Separate initialization/bootstrap from unchanged, append and old-
+   revision workloads. Compare outputs and record stages/peak RSS. Report sample
+   and warm-cache limits, bound disk use, and clean only owned databases. Never
+   change the live warehouse or terminate its sessions.
+2. **Affected-date updates.** Preserve history on strict appends and compute new
+   dates using rolling lookback and mode-compatible expanding state. Revisions,
+   backfills and missing-value changes invalidate a suffix or conservatively
+   rebuild that series. Keep a tested full fallback. Cover latest observations,
+   revision statistics and core features.
+3. **Unchanged downstream work.** Skip recession training and raw equity reads/
+   rebuilds only when complete required inputs and configuration are unchanged.
+   First/full/config changes rebuild; checkpoints share the Gold transaction.
+   Preserve date/as-of dependencies for date-sensitive outputs.
+4. **Extraction requests.** Attribute FRED requests before changing behavior.
+   Eliminate provably redundant requests while retaining complete vintage
+   coverage, pagination, cadence and restatement rules. Verify provider
+   assumptions against official docs and fall back to existing extraction when
+   freshness is uncertain. Never raise rate limits or weaken revision capture.
+
+Each slice needs controlled measurements, output equivalence, focused tests and
+a verified commit before advancing. Finish with the full suite, disposable
+PostgreSQL integration and repository lint.

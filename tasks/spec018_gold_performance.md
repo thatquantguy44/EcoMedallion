@@ -31,3 +31,19 @@ enabled against disposable databases. Repository pre-commit checks pass.
 Complete baseline/candidate output hashes match for all benchmark workloads.
 See [results](../specs/spec018/benchmark_results.md) and
 [operating notes](../docs/handoffs/incremental_core_gold.md).
+
+## Approved continuation (2026-11-15)
+
+Work in order; user authorization covers all four slices on this branch.
+
+- [ ] S1: Representative read-only PostgreSQL snapshot, identical disposable
+  baseline/candidate clones, stage/initialization/peak-memory measurements,
+  complete output comparison and an honest result record.
+- [ ] S2: Affected-date core updates with exact append state/lookback and safe
+  revision fallback; SQLite/PostgreSQL/full equivalence and rollback tests.
+- [ ] S3: Dependency/configuration-aware recession and equity skip paths;
+  unchanged inputs avoid compute/raw-history reads; invalidation tests.
+- [ ] S4: Attribute and eliminate redundant FRED requests with official-source
+  validation, unchanged vintage/freshness contracts and request-count tests.
+- [ ] Final: repeat representative comparisons, full integration suite, lint,
+  operator docs and separate verified commits.

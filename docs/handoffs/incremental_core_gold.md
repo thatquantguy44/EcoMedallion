@@ -1,6 +1,6 @@
 # Incremental core Gold (Spec 018)
 
-Last verified: 2026-11-14
+Last verified: 2026-11-15
 
 [Spec](../../specs/spec018/README.md) ·
 [Measured fixtures](../../specs/spec018/benchmark_results.md)
@@ -73,3 +73,31 @@ This slice deliberately recomputes each affected series' full history. Further
 row-range updates, release-aware extraction and model caching require separate
 equivalence/freshness work after re-profiling. Synthetic speedups do not establish
 the total runtime of the large PostgreSQL pipeline.
+
+## Representative PostgreSQL comparison
+
+```bash
+python scripts/benchmark_postgres_gold.py --as-of 2026-11-15 --output-dir data/benchmarks/spec018_postgres --baseline-ref 54371e5 --candidate-ref a7deae3 --repeats 3
+```
+
+The controller reads the configured dev PostgreSQL connection and needs database
+creation privileges. It reads selected complete Silver histories and matching
+metadata in one read-only repeatable-read transaction. It creates its own seed,
+prepares legacy Gold, and alternates baseline/candidate order on identical owned
+clones. It never clones the active live database or disconnects its sessions.
+Only names created by this invocation can be cloned or dropped.
+
+Each worker imports its requested Git source/config export and verifies import
+identity. Initialization includes candidate indexes over populated sample Gold;
+the first timed build includes checkpoint bootstrap. Subsequent unchanged,
+append, old-revision and forced-full workloads are timed separately. All Gold
+data-table outputs are compared using sorted streaming hashes; internal build
+watermarks/checkpoints are excluded. Python-worker peak RSS includes output
+validation and excludes PostgreSQL server memory. Caches are warm and source
+requests are excluded, so this is not an end-to-end main-pipeline duration.
+
+Use a new output directory per invocation. Artifacts are private and contain
+counts, timings, hashes and protected logs, not DSNs or source payloads. Failed
+runs clean their owned databases and retain diagnostic artifacts; do not treat
+their partial timings as a completed comparison. The failed first attempt was
+an incomplete source/config export and is excluded from reported results.
