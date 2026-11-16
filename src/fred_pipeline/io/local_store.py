@@ -31,6 +31,7 @@ import os
 import sqlite3
 from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from itertools import islice
 from typing import Any
 
 from fred_pipeline.audit import EtlRun, EtlSeriesRun
@@ -72,6 +73,7 @@ _STAGE_TIMING_ENABLED = os.environ.get("FRED_GOLD_STAGE_TIMING") == "1"
 # explicit cap (1 = fully serial) to trade wall-clock time for lower peak
 # memory; unset uses today's default sizing.
 _MAX_WORKERS_OVERRIDE = os.environ.get("FRED_GOLD_MAX_WORKERS")
+_CALENDAR_BATCH_ROWS = 1024
 
 
 def _stage_timed(label: str):
@@ -98,6 +100,21 @@ def _select_series(
     for sid in wanted:
         out.extend(latest_by_series.get(sid, ()))
     return out
+
+
+def _insert_calendar_rows(
+    warehouse: Any, table: str, rows: Iterable[dict[str, Any]]
+) -> int:
+    """Bound row materialization while retaining the caller's Gold transaction."""
+    if not warehouse._defer_commits:
+        raise RuntimeError("Calendar writes require the Gold transaction")
+    iterator = iter(rows)
+    count = 0
+    while batch := list(islice(iterator, _CALENDAR_BATCH_ROWS)):
+        count += warehouse._insert(table, batch)
+        # Release this batch before materializing the next one.
+        del batch
+    return count
 
 
 def _gold_feature_impls():
@@ -2533,7 +2550,6 @@ class LocalWarehouse:
         # All pure-Python engines shared verbatim with the Spark backend.
         from fred_pipeline.terminal_views import (
             RECESSION_SERIES,
-            build_dim_date,
             build_dim_series,
             compute_benchmark_rate_board,
             compute_credit_spread_rolling,
@@ -2541,10 +2557,11 @@ class LocalWarehouse:
             compute_fomc_probability,
             compute_inflation_explorer,
             compute_macro_dashboard,
-            compute_market_calendar,
             compute_spread_inversion_episodes,
             compute_treasury_curve,
             compute_treasury_curve_rolling,
+            iter_dim_date,
+            iter_market_calendar,
         )
 
         meta_rows = self.query(
@@ -2664,13 +2681,15 @@ class LocalWarehouse:
         self.conn.execute("DELETE FROM gold_dim_date")
         self.conn.execute("DELETE FROM gold_market_calendar")
         if obs_dates:
-            self._insert(
+            _stage_timed("calendar_dim_date")(_insert_calendar_rows)(
+                self,
                 "gold_dim_date",
-                build_dim_date(min(obs_dates), max(obs_dates), usrec),
+                iter_dim_date(min(obs_dates), max(obs_dates), usrec),
             )
-            self._insert(
+            _stage_timed("market_calendar")(_insert_calendar_rows)(
+                self,
                 "gold_market_calendar",
-                compute_market_calendar(min(obs_dates), max(obs_dates)),
+                iter_market_calendar(min(obs_dates), max(obs_dates)),
             )
 
         # spec003 Phase 2: each entry individually _stage_timed so a

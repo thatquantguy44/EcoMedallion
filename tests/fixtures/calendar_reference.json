@@ -1,0 +1,53 @@
+{
+  "reference_commit": "ee6443f177c39d291d91463ee8bab9cf3404c5df",
+  "start": "2018-11-29",
+  "end": "2026-01-08",
+  "recession_rows": [
+    {
+      "series_id": "USREC",
+      "observation_date": "2018-11-01",
+      "value": 0.0,
+      "is_missing": false
+    },
+    {
+      "series_id": "USREC",
+      "observation_date": "2020-03-01",
+      "value": 1.0,
+      "is_missing": false
+    },
+    {
+      "series_id": "USREC",
+      "observation_date": "2020-05-01",
+      "value": 0.0,
+      "is_missing": false
+    },
+    {
+      "series_id": "USREC",
+      "observation_date": "2024-02-01",
+      "value": 1.0,
+      "is_missing": false
+    },
+    {
+      "series_id": "USREC",
+      "observation_date": "2024-03-01",
+      "value": 0.0,
+      "is_missing": false
+    }
+  ],
+  "manual_closures": [
+    "2023-12-29",
+    "2024-01-02"
+  ],
+  "date_dimension": {
+    "rows": 2598,
+    "sha256": "2fac7279fbc299690daa4afe263e1fceb6ba2bb4c629cc67d71a597432d665ba"
+  },
+  "market_calendar": {
+    "rows": 7794,
+    "sha256": "f1d9fd5d9480a655712e9041628b936aa68172441ef8eef0df4bf61189c3d302"
+  },
+  "custom_calendar_order": {
+    "rows": 7794,
+    "sha256": "8b0040c7c0432f1d36bd9a4e994c5668008795b0a3b129cbfff0fba053765ce2"
+  }
+}

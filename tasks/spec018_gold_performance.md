@@ -86,3 +86,12 @@ coverage, memory attribution and the outstanding full-scale storage requirement.
     lists and rolling intermediate/results, with substantial host compression.
     Production algorithms/concurrency remain unchanged; bounded calendar writes
     and rolling iterators are the next proposed implementation slices.
+
+## Approved bounded calendar implementation (2026-11-16)
+
+See [the calendar contract](../specs/spec018/calendar_streaming.md).
+
+- [x] C1: Lazy date/market-calendar generation with existing public API parity.
+- [x] C2: Bounded writes within the existing Gold transaction.
+- [ ] C3: All-output parity, batch failure/rollback/retry, repeated memory
+  measurements and repository validation.
