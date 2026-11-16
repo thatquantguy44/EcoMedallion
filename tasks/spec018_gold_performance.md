@@ -75,3 +75,14 @@ See [follow-up contract](../specs/spec018/validation_followup.md).
 Follow-up validation: **2,050 passed, one optional Spark skip**. See
 [follow-up evidence](../specs/spec018/followup_results.md) for complete terminal
 coverage, memory attribution and the outstanding full-scale storage requirement.
+
+## Remaining peak attribution (2026-11-16)
+
+- [x] R2a: Separate calendar, parallel terminal, write/validation and retained
+  allocations with finer native probes and a separate Python trace.
+  - All 59 tables match earlier controls in all five complete workloads;
+    three alternating worker-cap pairs match all 15 terminal result groups.
+  - [Investigation](../specs/spec018/memory_attribution.md) identifies calendar
+    lists and rolling intermediate/results, with substantial host compression.
+    Production algorithms/concurrency remain unchanged; bounded calendar writes
+    and rolling iterators are the next proposed implementation slices.

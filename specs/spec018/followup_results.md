@@ -135,3 +135,12 @@ validation. Draft PR created against main; its metadata/URL is recorded in
 `data/benchmarks/spec018_followup/pr.json` (protected, ignored). The existing
 PostgreSQL CI job now exercises the comparison and dependency cases; its exact
 88-test selection also passes locally.
+
+## Remaining peak investigation (2026-11-16)
+
+The performance change was subsequently merged. The
+[new allocation investigation](memory_attribution.md) separates calendar
+materialization from concurrent rolling terminal work and validation. It
+records exact-output complete builds, separate tracing, three worker-cap pairs,
+host compression limits and the next bounded implementation candidates. It
+does not establish an aggregate-worker memory reduction or complete R1.

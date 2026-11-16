@@ -178,3 +178,11 @@ in one repeatable-read snapshot, exports source/config revisions, alternates
 workers and compares complete output hashes. It times pure computation only.
 The full 86 GiB warehouse clone/bootstrap comparison still requires additional
 physical storage. See [follow-up evidence](../../specs/spec018/followup_results.md).
+
+The [remaining-peak investigation](../../specs/spec018/memory_attribution.md)
+attributes large transient calendar lists and retained rolling terminal results
+with finer probes and separate allocation tracing. Three worker-cap pairs
+preserve every terminal field, but heavy host compression limits native-RSS
+comparisons. No concurrency default changed. Next proposed slices are bounded
+calendar generation/persistence and compatible rolling-row iterators; preserve
+complete history, output equality and Gold transaction boundaries.
