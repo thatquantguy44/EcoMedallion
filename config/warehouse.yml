@@ -11,8 +11,8 @@
 #   - none        : In-memory only (dry-run, no writes)
 #
 # Primary vs. fallback: if primary_backend fails to initialize,
-# fallback_backends are tried in order. If all fail, pipeline runs
-# in-memory only (no warehouse writes).
+# fallback_backends are tried in order. If all durable backends fail, the run
+# stops before extraction unless "none" was explicitly configured.
 #
 # Precedence: CLI flags > environment variables > config file > defaults
 
@@ -115,7 +115,7 @@ environments:
         db_path: ./fred_test.db
 
   prod:
-    # Production uses Databricks with in-memory fallback
+    # Production uses Databricks, then the configured durable fallbacks.
     primary_backend: databricks
     # The host-side systemd poller uses the separate PostgreSQL warehouse
     # profile in resources/ecb-assets-warehouse.yml.example.

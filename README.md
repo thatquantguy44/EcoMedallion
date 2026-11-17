@@ -104,6 +104,10 @@ fred-bronze-to-gold-pipeline/
 
 ## Quickstart (local)
 
+Windows users: follow the
+[Python setup and DLL troubleshooting guide](docs/development/windows_python.md)
+to create a local virtual environment.
+
 The pipeline has three storage backends, chosen at run time:
 
 | Mode | Flag | Writes to | Needs Spark? |
@@ -191,6 +195,8 @@ existing file and records a warning. The stage is skipped when Gold is not
 built, including dry runs; library callers retain their explicit refresh option.
 
 ### Install the optional Dagster development runtime
+
+The commands below describe the Linux development environment.
 
 Run these commands from the repository root (the directory containing
 `pyproject.toml`) using Python 3.12. The repository-local `.venv/` directory
