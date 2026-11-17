@@ -27,6 +27,7 @@ spark = ["pyspark>=3.5", "delta-spark>=3.1"]
 # pure-Python implementation if it's absent.
 local = ["polars>=1.0"]
 postgres = ["psycopg[binary]>=3.1", "polars>=1.0"]
+powerbi-export = ["psycopg[binary]>=3.1", "pyarrow>=16.0"]
 dagster = [
     "dagster==1.13.26",
     "dagster-webserver==1.13.26",
