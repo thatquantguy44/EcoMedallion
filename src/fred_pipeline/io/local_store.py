@@ -18,7 +18,8 @@ Design notes
   are output-identical (see ``tests/test_gold_polars_parity.py``) but far
   faster once the series universe grows past a few dozen series, since the
   daily feature matrix is a dense ``series x calendar_day`` panel. Falls back
-  to the pure-Python versions automatically if polars isn't installed.
+  to the pure-Python versions automatically if polars cannot be imported.
+  Set ``FRED_GOLD_ENGINE=python`` to bypass polars explicitly.
 """
 
 from __future__ import annotations
@@ -107,43 +108,57 @@ def _gold_feature_impls():
     compute_curve_spreads, compute_revision_stats).
 
     Prefers the polars-accelerated implementations (output-identical to the
-    pure-Python spec — see tests/test_gold_polars_parity.py) when polars is
-    installed; falls back to the pure-Python versions otherwise, exactly as
-    Spark is an optional, lazily-imported dependency elsewhere in this repo.
+    pure-Python spec — see tests/test_gold_polars_parity.py) when polars can
+    be imported. A missing or unloadable native library selects the Python
+    implementation in auto mode. FRED_GOLD_ENGINE=python forces that path;
+    FRED_GOLD_ENGINE=polars requires polars to load successfully.
     In "polars" mode the functions return DataFrames (see
     ``LocalWarehouse._insert_frame``); in "python" mode they return
     ``list[dict]`` (see ``LocalWarehouse._insert``).
     """
-    try:
-        from fred_pipeline.gold_polars import (
-            compute_curve_spreads_frame,
-            compute_feature_transforms_frame,
-            compute_revision_stats_frame,
-            daily_feature_matrix_frame,
-        )
+    engine = os.environ.get("FRED_GOLD_ENGINE", "auto").lower()
+    if engine not in {"auto", "python", "polars"}:
+        raise ValueError("FRED_GOLD_ENGINE must be auto, python, or polars")
 
-        return (
-            "polars",
-            daily_feature_matrix_frame,
-            compute_feature_transforms_frame,
-            compute_curve_spreads_frame,
-            compute_revision_stats_frame,
-        )
-    except ImportError:
-        from fred_pipeline.features import (
-            compute_curve_spreads,
-            compute_feature_transforms,
-            compute_revision_stats,
-        )
-        from fred_pipeline.transform import daily_feature_matrix
+    if engine != "python":
+        try:
+            from fred_pipeline.gold_polars import (
+                compute_curve_spreads_frame,
+                compute_feature_transforms_frame,
+                compute_revision_stats_frame,
+                daily_feature_matrix_frame,
+            )
+        except (ImportError, OSError) as exc:
+            if engine == "polars":
+                raise RuntimeError(
+                    "FRED_GOLD_ENGINE=polars requires a working Polars installation"
+                ) from exc
+            log.warning(
+                "Polars is unavailable (%s); using pure-Python Gold computations", exc
+            )
+        else:
+            return (
+                "polars",
+                daily_feature_matrix_frame,
+                compute_feature_transforms_frame,
+                compute_curve_spreads_frame,
+                compute_revision_stats_frame,
+            )
 
-        return (
-            "python",
-            daily_feature_matrix,
-            compute_feature_transforms,
-            compute_curve_spreads,
-            compute_revision_stats,
-        )
+    from fred_pipeline.features import (
+        compute_curve_spreads,
+        compute_feature_transforms,
+        compute_revision_stats,
+    )
+    from fred_pipeline.transform import daily_feature_matrix
+
+    return (
+        "python",
+        daily_feature_matrix,
+        compute_feature_transforms,
+        compute_curve_spreads,
+        compute_revision_stats,
+    )
 
 
 def _compute_parallel(tasks: dict[str, Callable[[], Any]]) -> dict[str, Any]:
