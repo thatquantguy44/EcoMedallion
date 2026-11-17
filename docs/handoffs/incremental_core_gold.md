@@ -189,8 +189,9 @@ complete history, output equality and Gold transaction boundaries.
 
 The [bounded calendar implementation](../../specs/spec018/calendar_streaming.md)
 preserves the public list APIs and adds iterators for the local/PostgreSQL Gold
-path. Calendar writes use at most 1,024 rows per existing adapter call inside
-the enclosing transaction. Named `gold.calendar_dim_date` and
+path. SQLite calendar writes materialize at most 1,024 rows per adapter call;
+PostgreSQL streams through one COPY per calendar inside the enclosing
+transaction. Named `gold.calendar_dim_date` and
 `gold.market_calendar` spans cover generation and persistence. Focused iterator
 parity and SQLite/PostgreSQL batch visibility/rollback/retry tests pass; full
 output comparisons and repeated memory measurements are in progress.

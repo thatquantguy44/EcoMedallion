@@ -12,6 +12,7 @@ import hashlib
 import logging
 import re
 from collections.abc import Iterable, Mapping, Sequence
+from itertools import chain
 from types import TracebackType
 from typing import TYPE_CHECKING, Any
 
@@ -462,6 +463,32 @@ class PostgresWarehouse:
         if not self._defer_commits:
             self._pg_conn.commit()
         return len(rows)
+
+    @timed(
+        "warehouse.write",
+        log_completion=False,
+        attributes=lambda self, table, *_a, **_k: {"table": table},
+        count_result="rows_written",
+    )
+    def _insert_calendar_rows(self, table: str, rows: Iterable[dict[str, Any]]) -> int:
+        """Consume lazy calendar rows through one COPY in the Gold transaction."""
+        if not self._defer_commits:
+            raise RuntimeError("Calendar writes require the Gold transaction")
+        iterator = iter(rows)
+        first = next(iterator, None)
+        if first is None:
+            return 0
+        columns = list(first)
+        count = 0
+
+        def values():
+            nonlocal count
+            for row in chain((first,), iterator):
+                count += 1
+                yield [row.get(column) for column in columns]
+
+        self._copy_rows(_relation_from_flat(table), columns, values())
+        return count
 
     @timed(
         "warehouse.write_frame",

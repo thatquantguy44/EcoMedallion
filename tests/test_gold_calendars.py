@@ -84,6 +84,47 @@ def test_gold_streams_bounded_calendar_batches(warehouse, monkeypatch):
     expected_market = terminal.compute_market_calendar("2018-11-29", "2026-01-08")
     original = warehouse._insert
     sizes = {"gold_dim_date": [], "gold_market_calendar": []}
+    generated = dict.fromkeys(sizes, 0)
+    copied = dict.fromkeys(sizes, 0)
+    copies = dict.fromkeys(sizes, 0)
+    postgres = isinstance(warehouse, PostgresWarehouse)
+
+    def count_generated(table, builder):
+        def rows(*args, **kwargs):
+            for row in builder(*args, **kwargs):
+                generated[table] += 1
+                yield row
+
+        return rows
+
+    for table, name in [
+        ("gold_dim_date", "iter_dim_date"),
+        ("gold_market_calendar", "iter_market_calendar"),
+    ]:
+        monkeypatch.setattr(
+            terminal, name, count_generated(table, getattr(terminal, name))
+        )
+
+    if postgres:
+        original_copy = warehouse._copy_rows
+
+        def observe_copy(relation, columns, rows):
+            table = "gold_" + relation.split(".")[-1].strip('"')
+            if table not in copied:
+                return original_copy(relation, columns, rows)
+            assert warehouse._defer_commits
+            assert generated[table] <= 1  # One peek, no pre-materialized row batch.
+            copies[table] += 1
+
+            def values():
+                for row in rows:
+                    copied[table] += 1
+                    assert generated[table] <= copied[table] + 1
+                    yield row
+
+            return original_copy(relation, columns, values())
+
+        monkeypatch.setattr(warehouse, "_copy_rows", observe_copy)
 
     def observe(table, rows, *args, **kwargs):
         if table in sizes:
@@ -108,20 +149,25 @@ def test_gold_streams_bounded_calendar_batches(warehouse, monkeypatch):
     ) == sorted(
         expected_market, key=lambda row: (row["calendar_name"], row["calendar_date"])
     )
-    assert sum(sizes["gold_dim_date"]) == len(expected_dates)
-    assert sum(sizes["gold_market_calendar"]) == len(expected_market)
-    assert all(len(batches) > 1 for batches in sizes.values())
+    if postgres:
+        assert copies == {"gold_dim_date": 1, "gold_market_calendar": 1}
+        assert copied == {
+            "gold_dim_date": len(expected_dates),
+            "gold_market_calendar": len(expected_market),
+        }
+    else:
+        assert sum(sizes["gold_dim_date"]) == len(expected_dates)
+        assert sum(sizes["gold_market_calendar"]) == len(expected_market)
+        assert all(len(batches) > 1 for batches in sizes.values())
 
 
 def test_calendar_batches_refuse_to_publish_without_gold_transaction(warehouse):
-    from fred_pipeline.io.local_store import _insert_calendar_rows
-
     def unexpected_generation():
         raise AssertionError("rows must not be consumed outside the Gold transaction")
         yield  # pragma: no cover
 
     with pytest.raises(RuntimeError, match="Gold transaction"):
-        _insert_calendar_rows(warehouse, "gold_dim_date", unexpected_generation())
+        warehouse._insert_calendar_rows("gold_dim_date", unexpected_generation())
     assert _read_committed_calendar_counts(warehouse) == (0, 0)
 
 
@@ -133,7 +179,8 @@ def test_failed_calendar_batch_preserves_all_gold_and_progress_then_retries(
     before = _gold_snapshot(warehouse)
     committed_counts = _read_committed_calendar_counts(warehouse)
     warehouse.merge_silver([silver_row("CAL", "2026-02-01", 3.0, stamp="2026-04-01")])
-    original = warehouse._insert
+    postgres = isinstance(warehouse, PostgresWarehouse)
+    original = warehouse._copy_rows if postgres else warehouse._insert
     batches = 0
 
     def fail_after_copy(table, rows, *args, **kwargs):
@@ -147,14 +194,35 @@ def test_failed_calendar_batch_preserves_all_gold_and_progress_then_retries(
                 raise RuntimeError("injected after calendar batch")
         return result
 
-    monkeypatch.setattr(warehouse, "_insert", fail_after_copy)
+    def fail_during_copy(relation, columns, rows):
+        if relation != '"gold"."market_calendar"':
+            return original(relation, columns, rows)
+
+        def values():
+            nonlocal batches
+            for index, row in enumerate(rows, 1):
+                yield row
+                if index % 1024 == 0:
+                    batches += 1
+                    assert (
+                        _read_committed_calendar_counts(warehouse) == committed_counts
+                    )
+                    if batches == failed_batch:
+                        raise RuntimeError("injected after calendar batch")
+
+        return original(relation, columns, values())
+
+    method = "_copy_rows" if postgres else "_insert"
+    monkeypatch.setattr(
+        warehouse, method, fail_during_copy if postgres else fail_after_copy
+    )
     with pytest.raises(RuntimeError, match="injected after calendar batch"):
         warehouse.build_gold()
     assert batches == failed_batch
     assert warehouse._defer_commits is False
     assert _gold_snapshot(warehouse) == before
 
-    monkeypatch.setattr(warehouse, "_insert", original)
+    monkeypatch.setattr(warehouse, method, original)
     warehouse.build_gold()
     retried = _gold_snapshot(warehouse, include_progress=False)
     warehouse.build_gold(full=True)

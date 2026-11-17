@@ -102,21 +102,6 @@ def _select_series(
     return out
 
 
-def _insert_calendar_rows(
-    warehouse: Any, table: str, rows: Iterable[dict[str, Any]]
-) -> int:
-    """Bound row materialization while retaining the caller's Gold transaction."""
-    if not warehouse._defer_commits:
-        raise RuntimeError("Calendar writes require the Gold transaction")
-    iterator = iter(rows)
-    count = 0
-    while batch := list(islice(iterator, _CALENDAR_BATCH_ROWS)):
-        count += warehouse._insert(table, batch)
-        # Release this batch before materializing the next one.
-        del batch
-    return count
-
-
 def _gold_feature_impls():
     """("polars" | "python", daily_feature_matrix, compute_feature_transforms,
     compute_curve_spreads, compute_revision_stats).
@@ -1121,6 +1106,18 @@ class LocalWarehouse:
         if not self._defer_commits:
             self.conn.commit()
         return len(rows)
+
+    def _insert_calendar_rows(self, table: str, rows: Iterable[dict[str, Any]]) -> int:
+        """Bound SQLite row materialization inside the caller's Gold transaction."""
+        if not self._defer_commits:
+            raise RuntimeError("Calendar writes require the Gold transaction")
+        iterator = iter(rows)
+        count = 0
+        while batch := list(islice(iterator, _CALENDAR_BATCH_ROWS)):
+            count += self._insert(table, batch)
+            # Release this batch before materializing the next one.
+            del batch
+        return count
 
     @timed(
         "warehouse.write_frame",
@@ -2681,13 +2678,11 @@ class LocalWarehouse:
         self.conn.execute("DELETE FROM gold_dim_date")
         self.conn.execute("DELETE FROM gold_market_calendar")
         if obs_dates:
-            _stage_timed("calendar_dim_date")(_insert_calendar_rows)(
-                self,
+            _stage_timed("calendar_dim_date")(self._insert_calendar_rows)(
                 "gold_dim_date",
                 iter_dim_date(min(obs_dates), max(obs_dates), usrec),
             )
-            _stage_timed("market_calendar")(_insert_calendar_rows)(
-                self,
+            _stage_timed("market_calendar")(self._insert_calendar_rows)(
                 "gold_market_calendar",
                 iter_market_calendar(min(obs_dates), max(obs_dates)),
             )

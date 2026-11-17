@@ -13,9 +13,10 @@ profiling. The [allocation investigation](memory_attribution.md) is the baseline
 - Keep `build_dim_date` and `compute_market_calendar` returning lists for
   compatibility, including Spark callers. Add lazy iterator equivalents using
   the same arithmetic. Keep only the current month's business-day cache.
-- Stream iterators through at most 1,024 rows per existing adapter write. SQLite
-  executemany and PostgreSQL COPY keep their current encoding and error paths.
-  Retain the enclosing Gold transaction; batches must never publish independently.
+- SQLite materializes at most 1,024 rows per executemany write. PostgreSQL peeks
+  one row for the columns and consumes the iterator through one COPY per
+  calendar, using the existing encoding. Retain the enclosing Gold transaction;
+  neither adapter may publish partial calendars independently.
 - Characterize legacy values before edits, cover lazy/bounded generation and
   batched rollback/retry on SQLite/PostgreSQL, and compare all 59 Gold data
   tables on the frozen actual-history cohort for all five workloads.
@@ -37,7 +38,18 @@ closures, custom calendar order/duplicates and recession carry. Failure tests
 observe committed calendars from a second connection during batch writes, then
 verify every Gold table and checkpoint/watermark after rollback and retry.
 
-The full suite passes **2,071 tests**, with one optional PySpark skip and 18
-existing `utcnow()` deprecation warnings. PostgreSQL tests use disposable
-databases; the full-suite database is removed after validation. Repository
-pre-commit checks pass. Controlled output/memory comparisons remain in progress.
+The initial batched-write revision `b40de8e` passed **2,071 tests**, with one
+optional PySpark skip and 18 existing `utcnow()` deprecation warnings. Its
+controlled comparisons matched all 59 Gold tables for all five workloads.
+Three allocation runs reduced date/market-calendar peaks from 174.6/126.6 MiB
+to 3.2/1.0 MiB, but calendar generation/persistence increased from a 2.34 s to
+2.82 s median. This exposed the cost of opening a COPY for each PostgreSQL batch.
+
+The PostgreSQL refinement streams rows through one COPY per calendar; SQLite
+keeps bounded executemany batches. The 21 focused tests pass, including one-row
+peek/bounded consumption, one COPY per calendar, committed visibility during
+COPY, failure after 1,024/2,048 rows, rollback and retry. The refined implementation
+also passes **2,071 tests**, with the same optional PySpark skip and existing
+deprecation warnings; pre-commit checks pass. Controlled measurements are being
+repeated for that refinement. The first attempt's evidence remains protected under
+`data/benchmarks/spec018_calendar_streaming/`.
