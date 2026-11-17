@@ -84,8 +84,8 @@ coverage, memory attribution and the outstanding full-scale storage requirement.
     three alternating worker-cap pairs match all 15 terminal result groups.
   - [Investigation](../specs/spec018/memory_attribution.md) identifies calendar
     lists and rolling intermediate/results, with substantial host compression.
-    Production algorithms/concurrency remain unchanged; bounded calendar writes
-    and rolling iterators are the next proposed implementation slices.
+    The investigation left production algorithms/concurrency unchanged. Calendar
+    writes are implemented below; rolling iterators remain subsequent work.
 
 ## Approved bounded calendar implementation (2026-11-16)
 
@@ -93,5 +93,12 @@ See [the calendar contract](../specs/spec018/calendar_streaming.md).
 
 - [x] C1: Lazy date/market-calendar generation with existing public API parity.
 - [x] C2: Bounded writes within the existing Gold transaction.
-- [ ] C3: All-output parity, batch failure/rollback/retry, repeated memory
+- [x] C3: All-output parity, batch failure/rollback/retry, repeated memory
   measurements and repository validation.
+
+Calendar validation: **2,071 passed, one optional Spark skip**; pre-commit checks
+pass. The final controlled comparison matches all 59 data tables in all five
+workloads and all 15 terminal groups across three prefix pairs. Three allocation
+pairs reduce date/calendar peaks from 174.6/126.6 MiB to 0.26/0.31 MiB. See the
+[calendar results and limits](../specs/spec018/calendar_streaming.md).
+Rolling iterators and terminal result lifetimes remain subsequent work.

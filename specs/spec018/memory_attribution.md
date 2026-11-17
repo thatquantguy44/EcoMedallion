@@ -135,6 +135,12 @@ excluded. Full-scale validation remains separate work.
 
 ## Protected evidence and reproduction
 
+The subsequent [bounded calendar implementation](calendar_streaming.md) is now
+verified on this branch, with complete output/rollback coverage and repeated
+allocation comparisons. The measurements below remain the original
+investigation record. Rolling-row iterators and earlier terminal-result release
+are still future work.
+
 Private artifacts are under `data/benchmarks/spec018_memory_attribution/`:
 `default_0.json` (complete five-workload run), `trace_serial_0.json`,
 `paired_{default,serial}_{0,1,2}.json`, the input snapshots, host counters,

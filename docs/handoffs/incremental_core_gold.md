@@ -1,6 +1,6 @@
 # Incremental core Gold (Spec 018)
 
-Last verified: 2026-11-15
+Last verified: 2026-11-16
 
 [Spec](../../specs/spec018/README.md) ·
 [Measured fixtures](../../specs/spec018/benchmark_results.md) ·
@@ -183,9 +183,10 @@ The [remaining-peak investigation](../../specs/spec018/memory_attribution.md)
 attributes large transient calendar lists and retained rolling terminal results
 with finer probes and separate allocation tracing. Three worker-cap pairs
 preserve every terminal field, but heavy host compression limits native-RSS
-comparisons. No concurrency default changed. Next proposed slices are bounded
-calendar generation/persistence and compatible rolling-row iterators; preserve
-complete history, output equality and Gold transaction boundaries.
+comparisons. No concurrency default changed. Bounded calendar generation and
+persistence are complete; compatible rolling-row iterators and earlier release
+of terminal results remain next, preserving complete history, output equality
+and Gold transaction boundaries.
 
 The [bounded calendar implementation](../../specs/spec018/calendar_streaming.md)
 preserves the public list APIs and adds iterators for the local/PostgreSQL Gold
@@ -193,5 +194,11 @@ path. SQLite calendar writes materialize at most 1,024 rows per adapter call;
 PostgreSQL streams through one COPY per calendar inside the enclosing
 transaction. Named `gold.calendar_dim_date` and
 `gold.market_calendar` spans cover generation and persistence. Focused iterator
-parity and SQLite/PostgreSQL batch visibility/rollback/retry tests pass; full
-output comparisons and repeated memory measurements are in progress.
+parity and SQLite/PostgreSQL visibility/rollback/retry tests pass. The full suite
+passes 2,071 tests with one optional Spark skip. All 59 Gold data tables match
+for all five representative workloads, and three separate allocation pairs
+reduce date/calendar peaks from 174.6/126.6 MiB to 0.26/0.31 MiB. One complete
+worker pair measured 519.0 → 436.0 MiB peak RSS; heavy host compression and the
+bounded cohort limit that observation. Runtime was broadly unchanged. Full-scale
+validation still requires storage; see the linked calendar results for exact
+measurements, reproduction and limits.
