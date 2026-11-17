@@ -40,7 +40,7 @@ from __future__ import annotations
 
 import calendar
 from bisect import bisect_right
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from itertools import pairwise
@@ -212,11 +212,17 @@ def build_dim_date(
     US Federal fiscal year (October start): FY N runs Oct 1 of year N-1 through
     Sep 30 of year N.  fiscal_month=1 → October, fiscal_quarter=1 → Oct–Dec.
     """
+    return list(iter_dim_date(start, end, recession_rows))
+
+
+def iter_dim_date(
+    start: Any, end: Any, recession_rows: Iterable[dict[str, Any]] = ()
+) -> Iterator[dict[str, Any]]:
+    """Yield the complete date dimension without retaining its output history."""
     lo, hi = _parse(start), _parse(end)
     if lo is None or hi is None or lo > hi:
-        return []
+        return
     flags = _recession_flags(recession_rows)
-    out: list[dict[str, Any]] = []
     d = lo
     while d <= hi:
         # ---- day of week ------------------------------------------------
@@ -258,7 +264,7 @@ def build_dim_date(
         _, fq_end_days = calendar.monthrange(fq_end_cy, fq_end_cm)
         fq_end = date(fq_end_cy, fq_end_cm, fq_end_days)
 
-        out.append(
+        yield (
             {
                 # ---- date identifiers ----------------------------------------
                 "date": d.isoformat(),
@@ -340,7 +346,6 @@ def build_dim_date(
             }
         )
         d += timedelta(days=1)
-    return out
 
 
 # ---- market calendars (NYSE / SIFMA / FEDWIRE) ------------------------------
@@ -566,28 +571,28 @@ def compute_market_calendar(
     field applies next_business_day twice to the chosen calendar. It is not an
     independently verified clearing or settlement schedule.
     """
+    return list(iter_market_calendar(start, end, calendars, manual_closures))
+
+
+def iter_market_calendar(
+    start: Any,
+    end: Any,
+    calendars: tuple[str, ...] = MARKET_CALENDARS,
+    manual_closures: Iterable[date] = (),
+) -> Iterator[dict[str, Any]]:
+    """Yield market-calendar rows in calendar/date order, retaining one month."""
     lo, hi = _parse(start), _parse(end)
     if lo is None or hi is None or lo > hi:
-        return []
+        return
     # Pad a year on each side so business-day walks near the range boundary
     # still see the holidays just outside it.
     years = range(lo.year - 1, hi.year + 2)
     closures = list(manual_closures)
 
-    out: list[dict[str, Any]] = []
     for cal_name in calendars:
         holidays = _holidays_for_calendar(cal_name, years, closures)
 
-        # Pass 1: classify every date (business day, holiday, weekend).
-        dates: list[date] = []
-        is_bus: list[bool] = []
-        d = lo
-        while d <= hi:
-            dates.append(d)
-            is_bus.append(_is_business_day(d, holidays))
-            d += timedelta(days=1)
-
-        # Pass 2: full business-day list per (year, month) touched by the
+        # Full business-day list per (year, month) touched by the
         # range, computed once per month rather than per row (the source
         # query's fnBusDaysInRange would be O(n^2) if evaluated per day over
         # an 11k-row spine) -- and derived from the WHOLE month, not just
@@ -615,10 +620,14 @@ def compute_market_calendar(
                     for day in range(1, ndays + 1)
                     if _is_business_day(date(y, m, day), _holidays)
                 ]
+                # Dates advance monotonically; previous months are never reused.
+                _cache.clear()
                 _cache[key] = cached
             return cached
 
-        for d, b in zip(dates, is_bus):
+        d = lo
+        while d <= hi:
+            b = _is_business_day(d, holidays)
             holiday_name = holidays.get(d)
             month_end = date(d.year, d.month, calendar.monthrange(d.year, d.month)[1])
             quarter_end_month = ((d.month - 1) // 3 + 1) * 3
@@ -629,7 +638,7 @@ def compute_market_calendar(
             )
             year_end = date(d.year, 12, 31)
             bdays = _month_business_days(d.year, d.month)
-            out.append(
+            yield (
                 {
                     "calendar_name": cal_name,
                     "calendar_date": d.isoformat(),
@@ -665,7 +674,7 @@ def compute_market_calendar(
                     ),
                 }
             )
-    return out
+            d += timedelta(days=1)
 
 
 # ---- ECON macro dashboard ---------------------------------------------------
