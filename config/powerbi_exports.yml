@@ -1,0 +1,17 @@
+# Machine paths and credentials remain in worker environment variables.
+# FRED_POWERBI_EXPORT_CONFIG can select a different server-side config file.
+version: 1
+destinations:
+  primary:
+    path_env: POWERBI_PRIMARY_DIR
+  mirror:
+    path_env: POWERBI_MIRROR_DIR
+defaults:
+  destination_ids: [primary]
+  batch_size: 50000
+  dsn_env: FRED_POSTGRES_SERVICE_DSN
+# Lists replace defaults. Add any number of destination definitions above.
+# reports:
+#   01-daily-desk-brief:
+#     destination_ids: [primary, mirror]
+reports: {}

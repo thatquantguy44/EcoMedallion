@@ -87,6 +87,50 @@ class ReadOnlyWarehouse:
 
 
 class JobRuntime:
+    def powerbi_export(self, options, report_id):
+        from fred_pipeline.powerbi_reports import (
+            PublicationError,
+            load_settings,
+            run_report,
+        )
+
+        settings = load_settings(
+            report_id,
+            destination_ids=options.destination_ids or None,
+            batch_size=options.batch_size,
+        )
+        try:
+            details = run_report(
+                report_id,
+                settings.output_dirs,
+                settings.batch_size,
+                settings.dsn_env,
+            )
+        except PublicationError as exc:
+            return JobReport(
+                "failure",
+                {
+                    "report_id": report_id,
+                    "run_id": exc.run_id,
+                    "destinations": exc.states,
+                    "failure_phase": exc.phase,
+                    "error_type": exc.error_type,
+                },
+                ("powerbi", report_id),
+            )
+        return JobReport(
+            "success",
+            details,
+            ("powerbi", report_id),
+            (
+                {
+                    "report_id": report_id,
+                    "export_run_id": details["run_id"],
+                    "destinations": details["destinations"],
+                },
+            ),
+        )
+
     @staticmethod
     def pipeline_config(options, **overrides):
         return PipelineConfig.resolve(

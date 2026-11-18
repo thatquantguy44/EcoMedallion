@@ -7,65 +7,94 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Implemented automatic chronological ECB release catch-up, separated CLI macro runs from opt-in combined ECB execution, clarified README and Dagster routines, and removed 26 untracked duplicate copies at the user's request.
-Stopping point: Live Dagster ECB run 84e6b6a9-7c4f-4c81-a450-7b93d5fc618a recovered November 16 then November 17 with complete coverage and 31,368 current securities; a subsequent CLI poll returned no new releases.
-Highest priority: Review independent macro and chronological ECB changes
-Next pickup: Review the fix/ecb-chronological-catchup change, reload the Dagster code location after rollout, and launch the documented independent macro and ECB jobs with strict gap handling.
-Verification: Fresh final full suite: 2,117 passed and 23 optional skips after updating combined-mode tests to request ECB explicitly. Also 61 focused tests passed, live Dagster catch-up succeeded, CLI repoll was idempotent, and no new documentation link issues were found. Earlier run fb2de09fd0cc45b387f198be4ff88894 completed Gold successfully but failed its ECB stage before this repair; its two stale PCE rejects and unmatched FOMC date remain separate follow-ups.
+Work performed: Implemented Spec 019 with ten report-specific scripts and Dagster jobs, shared typed extraction, configurable multi-directory delivery, failure-safe publication and operating documentation, on top of merged chronological ECB recovery.
+Stopping point: All report export functionality is implemented; production destination settings, Dagster reload and Power BI refresh remain operator rollout actions.
+Highest priority: Review and configure per-report exports
+Next pickup: Review Spec 019 and its export runbook, provision the read-only PostgreSQL DSN and selected destination variables, reload Dagster, then launch chosen exports after verified Gold completion and before pinning Power BI to a complete version.
+Verification: 54 focused checks passed; all 22 PostgreSQL projections validated; live funding/liquidity and Dagster prime-financing exports each published to two temporary destinations, with one Dagster materialization. All ten help commands, lint, dependency consistency and new documentation links passed. Final full suite against merged main: 2,159 passed, 20 optional skips; repository hooks passed. Native PyArrow/PostgreSQL execution passed on macOS; Windows export checks are included in CI and remain unverified locally.
 
 ## Next up
 
-1. Review independent macro and chronological ECB changes
-   Review the default macro/ECB separation and automatic missed-release recovery,
-   then reload deployed Dagster definitions and use the documented routine.
+1. Review and configure per-report exports
+   Review Spec 019, configure worker destinations and a read-only PostgreSQL
+   identity, reload the code location, then follow Gold → exports → Power BI.
 2. Review remaining freshness and FOMC calendar warnings
    Inspect stale PCEPI/PCEPILFE observations and the configured 2027-12-08 FOMC
-   date absent from the fetched Fed page; the failed ECB frontier is repaired.
+   date absent from the fetched Fed page. Chronological ECB recovery is merged.
 3. Require the checkpoint CI check through repository administration
-   The `Handoff checkpoints` merge-policy requirement remains an administrator
-   action. Existing specs retain their remaining requirements and evidence.
+   The merge-policy requirement remains an administrator action; the existing
+   stopped schedules and production rollout gates remain explicit.
 
 ## Generated context
 
 <!-- handoff-context:start -->
 {
   "changed_paths": [
+    ".github/workflows/ci.yml",
     "README.md",
+    "config/powerbi_exports.yml",
     "docs/deployment/dagster_runbook.md",
-    "docs/deployment/ecb_eligible_assets_runbook.md",
     "docs/handoff.md",
-    "resources/dagster/jobs/ecb_eligible_assets_job.postgres.yaml",
-    "resources/dagster/jobs/macro_pipeline_job.postgres.yaml",
-    "src/fred_pipeline/cli.py",
-    "src/fred_pipeline/ecb_eligible_assets.py",
+    "docs/powerbi/README.md",
+    "docs/powerbi/postgres-parquet-export.md",
+    "docs/powerbi/report-exports.md",
+    "resources/dagster/jobs/powerbi_credit_conditions_export_job.yaml",
+    "resources/dagster/jobs/powerbi_daily_desk_brief_export_job.yaml",
+    "resources/dagster/jobs/powerbi_data_reliability_export_job.yaml",
+    "resources/dagster/jobs/powerbi_equity_collateral_volatility_export_job.yaml",
+    "resources/dagster/jobs/powerbi_etf_collateral_lookthrough_export_job.yaml",
+    "resources/dagster/jobs/powerbi_funding_liquidity_export_job.yaml",
+    "resources/dagster/jobs/powerbi_prime_factor_residual_export_job.yaml",
+    "resources/dagster/jobs/powerbi_prime_financing_basis_export_job.yaml",
+    "resources/dagster/jobs/powerbi_prime_market_stress_export_job.yaml",
+    "resources/dagster/jobs/powerbi_prime_signal_research_export_job.yaml",
+    "scripts/export_powerbi_parquet.py",
+    "scripts/powerbi_exports/export_credit_conditions.py",
+    "scripts/powerbi_exports/export_daily_desk_brief.py",
+    "scripts/powerbi_exports/export_data_reliability.py",
+    "scripts/powerbi_exports/export_equity_collateral_volatility.py",
+    "scripts/powerbi_exports/export_etf_collateral_lookthrough.py",
+    "scripts/powerbi_exports/export_funding_liquidity.py",
+    "scripts/powerbi_exports/export_prime_factor_residual.py",
+    "scripts/powerbi_exports/export_prime_financing_basis.py",
+    "scripts/powerbi_exports/export_prime_market_stress.py",
+    "scripts/powerbi_exports/export_prime_signal_research.py",
+    "specs/spec019/README.md",
+    "src/fred_pipeline/job_runtime.py",
+    "src/fred_pipeline/orchestration/config.py",
     "src/fred_pipeline/orchestration/definitions.py",
-    "tasks/ecb_chronological_catchup.md",
-    "tasks/handoff_enforcement.md",
-    "tests/test_cli_ecb_assets_default.py",
-    "tests/test_ecb_catchup.py",
-    "tests/test_ecb_eligible_assets.py",
-    "tests/test_ecb_release_search.py",
-    "tests/test_job_runtime.py",
-    "tests/test_network_ecb_poll.py",
-    "tests/test_performance_cli.py"
+    "src/fred_pipeline/powerbi_parquet.py",
+    "src/fred_pipeline/powerbi_reports.py",
+    "tasks/plan.md",
+    "tasks/powerbi_report_exports.md",
+    "tasks/todo.md",
+    "tests/test_powerbi_report_exports.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "1779c093e8396071eff2cd95fdbfb7f226fe0697",
-  "project_digest": "def152cdb1be52f143bc5bfe785fd8ac0fd7938c73e9d442f368cb1d534579e1",
+  "prior_head": "a748624ff21d02b8039c59f0ce35ae76c53a0021",
+  "project_digest": "d789104352815f2c2c85bbb95dacf25dfd756e7dcd73f86db2757a82c18b760a",
   "recent_commits": [
+    "a748624ff21d02b8039c59f0ce35ae76c53a0021 fix: recover ECB releases in order and separate routine macro jobs (#111)",
     "1779c093e8396071eff2cd95fdbfb7f226fe0697 feat: enforce canonical handoff checkpoints in Git and filesystem workflows (#110)",
     "52e6b1a6070492c4d3e200c75e88e78b7f6892a6 fix: keep local Gold usable when Polars cannot load (#109)",
     "91f244074b5825fc465b52bac8bc316593ea7586 Add Power BI Securities Finance and prime analytics guides (#108)",
-    "e4abef0eaac850f20c269204231c2d4d1bd13007 perf: bound Gold calendar memory with streaming generation and writes (#107)",
-    "6c469f732295816a1666085c384b2e12030118fa Make routine Gold incremental and streamline terminal calculations (#106)"
+    "e4abef0eaac850f20c269204231c2d4d1bd13007 perf: bound Gold calendar memory with streaming generation and writes (#107)"
   ],
-  "reviewed_digest": "a03179e74d18bfe15ccc517ed4e9a33d385f981a4d9cf73013127c1e00edca50",
+  "reviewed_digest": "1aa27cff4db70e2ce99e4f5e2832727f2c50388b4a34a63de380e6b40e977054",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-18T04:05:09Z | spec019-powerbi-report-exports
+
+Work performed: Implemented Spec 019 with ten report-specific scripts and Dagster jobs, shared typed extraction, configurable multi-directory delivery, failure-safe publication and operating documentation, on top of merged chronological ECB recovery.
+Stopping point: All report export functionality is implemented; production destination settings, Dagster reload and Power BI refresh remain operator rollout actions.
+Highest priority: Review and configure per-report exports
+Next pickup: Review Spec 019 and its export runbook, provision the read-only PostgreSQL DSN and selected destination variables, reload Dagster, then launch chosen exports after verified Gold completion and before pinning Power BI to a complete version.
+Verification: 54 focused checks passed; all 22 PostgreSQL projections validated; live funding/liquidity and Dagster prime-financing exports each published to two temporary destinations, with one Dagster materialization. All ten help commands, lint, dependency consistency and new documentation links passed. Final full suite against merged main: 2,159 passed, 20 optional skips; repository hooks passed. Native PyArrow/PostgreSQL execution passed on macOS; Windows export checks are included in CI and remain unverified locally.
 
 ### Checkpoint 2026-11-18T03:39:58Z | independent-macro-chronological-ecb
 

@@ -43,6 +43,21 @@ and Kenneth French Data Library — see
 > The series geography mapping specification from main is
 > [`Spec 012`](./specs/spec012/README.md); Dagster is Spec 013.
 
+## Per-report Power BI exports
+
+Export each of the ten [report guides](docs/powerbi/reports/) using its script in
+[`scripts/powerbi_exports/`](scripts/powerbi_exports/) or matching Dagster job.
+Configure one or more destinations per report in
+[`config/powerbi_exports.yml`](config/powerbi_exports.yml); paths and the read-only
+PostgreSQL DSN come from worker environment variables. Every selected destination
+must publish successfully for the job to pass.
+
+Run **macro/FOMC → successful Gold and readiness checks → report exports → pin
+Power BI to the published version → refresh**. Current report exports require no
+ECB security-level job. The data reliability report can also run independently
+for diagnosis. Dagster jobs are registered for manual launch; no automatic export
+schedule is enabled. See [setup, all ten jobs, examples and recovery](docs/powerbi/report-exports.md).
+
 ## What it does
 
 ```
