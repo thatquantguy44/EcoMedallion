@@ -106,6 +106,72 @@ and set their path variables, then replace default or per-report
 `destination_ids` to enable them. Never edit the portable template with a
 maintainer's workstation path.
 
+## Dedicated read-only export identity
+
+Use [the bootstrap SQL](../../resources/powerbi-export-readonly.sql) as the
+warehouse owner on the intended PostgreSQL database. Confirm `current_database()`
+and `current_user` before applying it. The script creates a fresh
+`powerbi_export_ro` login, database CONNECT and schema USAGE, and column-level
+SELECT grants for the 22 projections needed by these ten reports, including
+`calendar_name` for the FEDWIRE filter. It grants no
+role membership, persistent writes, schema creation, superuser or role-management
+powers. Its database-specific session default is read-only; the exporter also
+opens an explicit read-only repeatable-read transaction.
+
+For an operator-managed installation, connect interactively so administrator
+and export passwords do not enter shell arguments or SQL files:
+
+```bash
+psql -X --host='<host>' --port='<port>' --dbname='<database>' \
+  --username='<warehouse-owner>' --password --set=ON_ERROR_STOP=1
+```
+
+In that session, from the repository root:
+
+```sql
+SELECT current_database(), current_user;
+BEGIN;
+\i resources/powerbi-export-readonly.sql
+\password powerbi_export_ro
+COMMIT;
+```
+
+The bootstrap intentionally fails if the role already exists; review an existing
+identity rather than silently broadening it or replacing its password. Reapply
+reviewed grants if report contracts change or source relations are dropped and
+recreated. The role covers these report subsets; the legacy 24-table exporter
+has two additional sources that are not granted by this template.
+
+Keep export credentials separate from ingestion credentials. Copy
+`config/powerbi_exports.yml` to the ignored
+`config/powerbi_exports.local.yaml`, set `defaults.dsn_env: POWERBI_POSTGRES_DSN`,
+and point `FRED_POWERBI_EXPORT_CONFIG` to that file's absolute path. Save the
+new connection string as `POWERBI_POSTGRES_DSN` in the protected worker environment
+and development `.env`, with mode 0600. Leave the ingestion DSN variables alone.
+Do not commit the generated password, connection string or local profile.
+
+Verify all report projections through the new login, and check that writes and
+role escalation are rejected even when the session's read-only default is turned
+off. Access control must come from grants as well as the session setting.
+Then restart the local deployment from the configured environment:
+
+```bash
+set -a
+. ./data/powerbi_exports/worker.env
+set +a
+# Stop the matching existing deployment through its supervisor first.
+python -m dagster dev -m fred_pipeline.orchestration.definitions -a defs \
+  --host 127.0.0.1 --port 3000
+```
+
+Use a persistent `DAGSTER_HOME` such as `<absolute-project-directory>/.dagster`
+and the [development instance configuration](../../resources/dagster/dagster.yaml).
+Confirm webserver health, code-location load, daemon heartbeats, job inventory
+and a successful exported materialization through an actual launched worker.
+The example limits pools to one and total runs to four. Existing ECB schedules
+remain stopped until separately enabled. This local development process does
+not install a login/reboot service; use a supervisor for unattended hosting.
+
 ## Scripts and Dagster jobs
 
 Each script below lives in `scripts/powerbi_exports/`. Job definitions bind the

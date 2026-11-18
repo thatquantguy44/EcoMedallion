@@ -7,26 +7,23 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Created the next-slice branch from merged main, configured the selected project-local Power BI primary for all ten report exports in ignored environment files, and documented persistent worker setup with a portable template.
-Stopping point: Destination paths and a persistent funding/liquidity snapshot are verified. A dedicated read-only service DSN is still unconfigured, and running Dagster workers have not been restarted.
-Highest priority: Provision a dedicated read-only export identity
-Next pickup: Supply a dedicated read-only PostgreSQL DSN through protected worker settings, restart Dagster workers with the configured paths, then run selected exports after verified Gold readiness and pin Power BI to a complete published version.
-Verification: Fresh 54 focused tests passed; all ten report configurations resolve to the primary and file create/rename/remove checks passed. Live Dagster run ca150a60-6ac1-4d70-a5be-38a175e82424 published one funding/liquidity snapshot and materialization using the existing development connection in a read-only transaction. Local paths and environment files are Git-ignored; the earlier 2,159-pass full suite is carried forward, not rerun for this configuration/documentation slice.
+Work performed: Provisioned and verified a dedicated least-privilege Power BI PostgreSQL identity, isolated its DSN in protected local export settings, started persistent Dagster development services with the new environment, and documented credential bootstrap and worker activation.
+Stopping point: Dagster is serving on localhost:3000 with 17 jobs and healthy daemons. A queued funding/liquidity worker published successfully as powerbi_export_ro to the selected persistent primary; all ECB schedules remain stopped.
+Highest priority: Validate Power BI gateway refresh
+Next pickup: Validate gateway access to the primary and pin the report to a complete published version after Gold readiness checks, then refresh Power BI. Install a login/reboot supervisor only when unattended local hosting is desired.
+Verification: 54 focused checks passed. The role reads all 22 report projections plus the FEDWIRE filter and has zero persistent write/create grants; DML, DDL and role escalation were rejected with the session read-only default disabled. Final bootstrap SQL passed a rolled-back probe transaction. Actual queued worker d2a2db05-ecfc-4f77-b13b-4f874ec33d63 succeeded with one materialization and PostgreSQL-observed powerbi_export_ro identity; manifest checksums, six daemon heartbeats and stopped schedule states passed. Earlier full-suite evidence is carried forward, not rerun for this operational/configuration slice.
 
 ## Next up
 
-1. Provision a dedicated read-only export identity
-   Supply protected DSN settings and restart the Dagster worker/code server
-   from the configured environment. The local primary is ready for all ten jobs.
-2. Verify readiness and Power BI gateway refresh
-   Require successful Gold and export publication, pin one complete version,
-   and validate gateway access before enabling unattended refresh.
-3. Review remaining freshness and FOMC calendar warnings
+1. Validate Power BI gateway refresh
+   Verify gateway access and Gold readiness, pin a complete report export
+   version, and validate a Power BI refresh before unattended scheduling.
+2. Review remaining freshness and FOMC calendar warnings
    Inspect stale PCEPI/PCEPILFE observations and the configured 2027-12-08 FOMC
    date absent from the fetched Fed page. Chronological ECB recovery is merged.
-4. Require the checkpoint CI check through repository administration
-   The merge-policy requirement remains an administrator action; existing
-   stopped schedules and production rollout gates remain explicit.
+3. Require the checkpoint CI check through repository administration
+   The merge-policy requirement remains an administrator action. A login/reboot
+   supervisor and production hosting remain separate from this local deployment.
 
 ## Generated context
 
@@ -36,26 +33,35 @@ Verification: Fresh 54 focused tests passed; all ten report configurations resol
     "README.md",
     "docs/handoff.md",
     "docs/powerbi/report-exports.md",
+    "resources/powerbi-export-readonly.sql",
     "resources/powerbi-exports.env.example",
     "tasks/powerbi_report_exports.md"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "fc72e2dffc6d5d555c2c5b387c88fd894d9110ef",
-  "project_digest": "ca99945b5648bb766c6e0a23aa5e93b3f2d883fd30b0ff9da29dd50d6bf0dfc7",
+  "prior_head": "5d9bf98586e3e7301de9eb91deb4cf265efe619c",
+  "project_digest": "fc0c379459ddf8c51faa7de60676fcd7452a3a69e32b83647a1adcc3b3f640ba",
   "recent_commits": [
+    "5d9bf98586e3e7301de9eb91deb4cf265efe619c docs: configure persistent Power BI worker destinations",
     "fc72e2dffc6d5d555c2c5b387c88fd894d9110ef feat: export each Power BI report to configurable destinations (#112)",
     "a748624ff21d02b8039c59f0ce35ae76c53a0021 fix: recover ECB releases in order and separate routine macro jobs (#111)",
     "1779c093e8396071eff2cd95fdbfb7f226fe0697 feat: enforce canonical handoff checkpoints in Git and filesystem workflows (#110)",
-    "52e6b1a6070492c4d3e200c75e88e78b7f6892a6 fix: keep local Gold usable when Polars cannot load (#109)",
-    "91f244074b5825fc465b52bac8bc316593ea7586 Add Power BI Securities Finance and prime analytics guides (#108)"
+    "52e6b1a6070492c4d3e200c75e88e78b7f6892a6 fix: keep local Gold usable when Polars cannot load (#109)"
   ],
-  "reviewed_digest": "92723ffa14f831c6e3e670b97caa9adaf463f26b409ff76290e7abbc3a0bf5fc",
+  "reviewed_digest": "01fc0f379d8ddd74a8b84297ccfaa61042921dfeaff586c16edf688070a39b98",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-18T04:35:39Z | powerbi-readonly-worker-activation
+
+Work performed: Provisioned and verified a dedicated least-privilege Power BI PostgreSQL identity, isolated its DSN in protected local export settings, started persistent Dagster development services with the new environment, and documented credential bootstrap and worker activation.
+Stopping point: Dagster is serving on localhost:3000 with 17 jobs and healthy daemons. A queued funding/liquidity worker published successfully as powerbi_export_ro to the selected persistent primary; all ECB schedules remain stopped.
+Highest priority: Validate Power BI gateway refresh
+Next pickup: Validate gateway access to the primary and pin the report to a complete published version after Gold readiness checks, then refresh Power BI. Install a login/reboot supervisor only when unattended local hosting is desired.
+Verification: 54 focused checks passed. The role reads all 22 report projections plus the FEDWIRE filter and has zero persistent write/create grants; DML, DDL and role escalation were rejected with the session read-only default disabled. Final bootstrap SQL passed a rolled-back probe transaction. Actual queued worker d2a2db05-ecfc-4f77-b13b-4f874ec33d63 succeeded with one materialization and PostgreSQL-observed powerbi_export_ro identity; manifest checksums, six daemon heartbeats and stopped schedule states passed. Earlier full-suite evidence is carried forward, not rerun for this operational/configuration slice.
 
 ### Checkpoint 2026-11-18T04:15:34Z | powerbi-persistent-local-primary
 
