@@ -723,7 +723,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         performance.metadata.update(
             {
                 "entrypoint": "cli",
-                "ecb_assets_requested": getattr(args, "ecb_assets", True),
+                "ecb_assets_requested": getattr(args, "ecb_assets", False),
             }
         )
         if getattr(args, "performance_dir", None):
@@ -828,7 +828,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         if config.network.mode != "env" or alert_smtp_targets(config.environment.value):
             include_ecb = (
                 not args.dry_run
-                and getattr(args, "ecb_assets", True)
+                and getattr(args, "ecb_assets", False)
                 and warehouse_config is not None
                 and warehouse_config.ecb_assets_authoritative_backend != "disabled"
                 and selected_backend
@@ -867,10 +867,10 @@ def _cmd_run(args: argparse.Namespace) -> int:
                     "status": "skipped",
                     "reason": "dry-run has no durable warehouse",
                 }
-            elif not getattr(args, "ecb_assets", True):
+            elif not getattr(args, "ecb_assets", False):
                 ecb_assets_result = {
                     "status": "skipped",
-                    "reason": "disabled by --no-ecb-assets",
+                    "reason": "not requested; run ecb-assets poll separately or use --ecb-assets",
                 }
             elif warehouse_config is None:
                 ecb_assets_result = {
@@ -1998,11 +1998,11 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument(
         "--ecb-assets",
         action=argparse.BooleanOptionalAction,
-        default=True,
+        default=False,
         help=(
-            "poll signed ECB eligible-assets releases after the observation "
-            "pipeline (default on; skipped for --dry-run). Use "
-            "--no-ecb-assets for an observation-only run"
+            "also poll signed ECB eligible-assets releases after the macro "
+            "pipeline (opt-in; skipped for --dry-run). By default run "
+            "ecb-assets poll as an independent job"
         ),
     )
     r.add_argument(

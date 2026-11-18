@@ -212,6 +212,121 @@ def test_gold_job_treats_table_failure_as_failed_execution(local_runtime, monkey
     assert not result.get_asset_materialization_events()
 
 
+def test_macro_job_refreshes_fomc_before_gold_without_ecb_poll(
+    local_runtime, tmp_path, monkeypatch, observations_payload, fake_client_cls
+):
+    from fred_pipeline.config import PipelineConfig
+    from fred_pipeline.io.local_store import LocalWarehouse
+    from fred_pipeline.orchestration.definitions import macro_pipeline_job
+    from fred_pipeline.governance.fomc_calendar_check import FOMCCalendarCheck
+    import fred_pipeline.pipeline as pipeline_module
+    import fred_pipeline.governance.fomc_calendar_check as calendar
+    import fred_pipeline.ecb_execution as ecb
+
+    runtime, _ = local_runtime
+    manifest = tmp_path / "macro.yml"
+    manifest.write_text(
+        "name: test\nseries:\n  - series_id: DGS10\n    title: Yield\n    frequency: d\n    units: Percent\n"
+    )
+    monkeypatch.setenv("FRED_DAGSTER_MANIFESTS", str(manifest))
+    monkeypatch.setattr(
+        runtime,
+        "pipeline_config",
+        lambda *_a, **_k: PipelineConfig(
+            fred_api_key="fixture", rate_limit_per_minute=0
+        ),
+    )
+    client = fake_client_cls({"DGS10": observations_payload})
+    client.get_release_dates = lambda **_kwargs: []
+    monkeypatch.setitem(pipeline_module.SOURCE_FACTORIES, "fred", lambda _: client)
+    events = []
+
+    def check(**kwargs):
+        assert kwargs["refresh"] is True
+        events.append("fomc")
+        return FOMCCalendarCheck("ok", "fixture calendar")
+
+    def gold(*_a, **_k):
+        events.append("gold")
+        return {"fixture": "ok"}
+
+    monkeypatch.setattr(calendar, "check_fomc_calendar", check)
+    monkeypatch.setattr(LocalWarehouse, "build_gold", gold)
+    monkeypatch.setattr(
+        ecb,
+        "execute_ecb_poll",
+        lambda *_a, **_k: pytest.fail("macro job must not poll ECB eligible assets"),
+    )
+    result = macro_pipeline_job.execute_in_process(
+        run_config={"backend": "local"}, resources={"runtime": runtime}
+    )
+    assert result.success
+    assert events == ["fomc", "gold"]
+
+
+def test_ecb_dagster_job_recovers_missed_release_and_repoll_is_idempotent(
+    local_runtime, monkeypatch
+):
+    from datetime import datetime, date, timezone
+    import sqlite3
+    from fred_pipeline.config import PipelineConfig
+    from fred_pipeline.io.local_store import LocalWarehouse
+    from fred_pipeline.ecb_eligible_assets import ECBEligibleAssetsPipeline
+    from fred_pipeline.orchestration.definitions import ecb_eligible_assets_job
+    import fred_pipeline.ecb_execution as execution
+    import fred_pipeline.ecb_health as health
+    from tests.test_ecb_catchup import _three_releases
+    from tests.test_ecb_eligible_assets import _verified
+    from fred_pipeline.governance.alerting_config import ECBAssetsAlertConfig
+
+    runtime, path = local_runtime
+    monkeypatch.setenv("FRED_ECB_ASSETS_AUTHORITATIVE_BACKEND", "local")
+    client, first, _, _, _ = _three_releases()
+    warehouse = LocalWarehouse(PipelineConfig(), str(path))
+    ECBEligibleAssetsPipeline(
+        warehouse, client=client, signature_verifier=_verified
+    ).ingest_release(first)
+    warehouse.close()
+    execute = execution.execute_ecb_poll
+    monkeypatch.setattr(
+        execution,
+        "execute_ecb_poll",
+        lambda config, **kwargs: execute(
+            config,
+            **kwargs,
+            client=client,
+            pipeline_factory=lambda w, c: ECBEligibleAssetsPipeline(
+                w, client=c, signature_verifier=_verified
+            ),
+            clock=lambda: datetime(2024, 1, 3, 19, tzinfo=timezone.utc),
+            # A tiny fixture's legitimate membership changes exceed 20%.
+            health_settings=ECBAssetsAlertConfig(max_change_percent=1000),
+        ),
+    )
+    monkeypatch.setattr(
+        health, "expected_release_date", lambda *_a, **_k: date(2024, 1, 3)
+    )
+    result = ecb_eligible_assets_job.execute_in_process(
+        run_config={"backend": "local"}, resources={"runtime": runtime}
+    )
+    assert result.success
+    assert result.output_for_node("ecb_eligible_assets")["accepted_releases"] == 2
+    assert len(result.get_asset_materialization_events()) == 2
+    with sqlite3.connect(path) as connection:
+        assert (
+            connection.execute(
+                "SELECT COUNT(*) FROM silver_ecb_eligible_asset_release"
+            ).fetchone()[0]
+            == 3
+        )
+    again = ecb_eligible_assets_job.execute_in_process(
+        run_config={"backend": "local"}, resources={"runtime": runtime}
+    )
+    assert again.success
+    assert again.output_for_node("ecb_eligible_assets")["accepted_releases"] == 0
+    assert not again.get_asset_materialization_events()
+
+
 def test_metadata_job_reconciles_fred_and_reads_stored_data(
     local_runtime, monkeypatch, tmp_path
 ):

@@ -1,3 +1,4 @@
+# Macro/FOMC/Gold only; ECB is the independent ecb_eligible_assets_job.
 environment: dev
 backend: postgres
 full: false

@@ -7,63 +7,73 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Implemented and tested canonical handoff enforcement in Git and filesystem modes, preserving existing author and formatting checks and the prior master.
-Stopping point: Checkpoint enforcement is locally verified; live run fb2de09fd0cc45b387f198be4ff88894 completed extraction and FOMC refresh and is building Gold.
-Highest priority: Review live pipeline and FOMC results
-Next pickup: Monitor run fb2de09fd0cc45b387f198be4ff88894 through Gold and ECB completion, inspect stale PCEPI/PCEPILFE rejects and review the unmatched 2027-12-08 FOMC date before final delivery.
-Verification: Full repository suite: 2,084 passed and 23 optional skips; 26 checkpoint tests passed. Native NumPy, Polars and psycopg imports and pip check passed on macOS. Extraction: 2,100 successful series and two stale-data rejects; Gold is pending. Windows DLL behavior is not verified locally.
+Work performed: Implemented automatic chronological ECB release catch-up, separated CLI macro runs from opt-in combined ECB execution, clarified README and Dagster routines, and removed 26 untracked duplicate copies at the user's request.
+Stopping point: Live Dagster ECB run 84e6b6a9-7c4f-4c81-a450-7b93d5fc618a recovered November 16 then November 17 with complete coverage and 31,368 current securities; a subsequent CLI poll returned no new releases.
+Highest priority: Review independent macro and chronological ECB changes
+Next pickup: Review the fix/ecb-chronological-catchup change, reload the Dagster code location after rollout, and launch the documented independent macro and ECB jobs with strict gap handling.
+Verification: Fresh final full suite: 2,117 passed and 23 optional skips after updating combined-mode tests to request ECB explicitly. Also 61 focused tests passed, live Dagster catch-up succeeded, CLI repoll was idempotent, and no new documentation link issues were found. Earlier run fb2de09fd0cc45b387f198be4ff88894 completed Gold successfully but failed its ECB stage before this repair; its two stale PCE rejects and unmatched FOMC date remain separate follow-ups.
 
 ## Next up
 
-1. Review live pipeline and FOMC results
-   Complete verification of the explicitly requested development run; distinguish
-   provider/DQ failures from native-library errors and review the calendar warning.
-2. Review checkpoint safeguards and require the CI check
-   Review the implementation and, through repository administration, require
-   `Handoff checkpoints` before remote merges. Branch protection is not changed
-   automatically. Remaining workstream priorities require renewed review.
+1. Review independent macro and chronological ECB changes
+   Review the default macro/ECB separation and automatic missed-release recovery,
+   then reload deployed Dagster definitions and use the documented routine.
+2. Review remaining freshness and FOMC calendar warnings
+   Inspect stale PCEPI/PCEPILFE observations and the configured 2027-12-08 FOMC
+   date absent from the fetched Fed page; the failed ECB frontier is repaired.
+3. Require the checkpoint CI check through repository administration
+   The `Handoff checkpoints` merge-policy requirement remains an administrator
+   action. Existing specs retain their remaining requirements and evidence.
 
 ## Generated context
 
 <!-- handoff-context:start -->
 {
   "changed_paths": [
-    ".githooks/README.md",
-    ".githooks/pre-push",
-    ".github/pull_request_template.md",
-    ".github/workflows/ci.yml",
-    ".gitignore",
-    ".pre-commit-config.yaml",
-    "AGENTS.md",
-    "CONTRIBUTING.md",
     "README.md",
-    "docs/development/handoff_checkpoints.md",
+    "docs/deployment/dagster_runbook.md",
+    "docs/deployment/ecb_eligible_assets_runbook.md",
     "docs/handoff.md",
-    "handoff-policy.json",
-    "scripts/check_handoff.py",
-    "scripts/install_handoff_hooks.py",
+    "resources/dagster/jobs/ecb_eligible_assets_job.postgres.yaml",
+    "resources/dagster/jobs/macro_pipeline_job.postgres.yaml",
+    "src/fred_pipeline/cli.py",
+    "src/fred_pipeline/ecb_eligible_assets.py",
+    "src/fred_pipeline/orchestration/definitions.py",
+    "tasks/ecb_chronological_catchup.md",
     "tasks/handoff_enforcement.md",
-    "tasks/plan.md",
-    "tasks/todo.md",
-    "tests/test_handoff_checkpoints.py"
+    "tests/test_cli_ecb_assets_default.py",
+    "tests/test_ecb_catchup.py",
+    "tests/test_ecb_eligible_assets.py",
+    "tests/test_ecb_release_search.py",
+    "tests/test_job_runtime.py",
+    "tests/test_network_ecb_poll.py",
+    "tests/test_performance_cli.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "3f04f3cc3966910d8276082a3a23dd44c80078bc",
-  "project_digest": "651412b9311727caccb476451bd838c46404c2dad17c5229a2f6ed307c61fa73",
+  "prior_head": "1779c093e8396071eff2cd95fdbfb7f226fe0697",
+  "project_digest": "def152cdb1be52f143bc5bfe785fd8ac0fd7938c73e9d442f368cb1d534579e1",
   "recent_commits": [
-    "3f04f3cc3966910d8276082a3a23dd44c80078bc docs: record canonical handoff enforcement requirements",
+    "1779c093e8396071eff2cd95fdbfb7f226fe0697 feat: enforce canonical handoff checkpoints in Git and filesystem workflows (#110)",
     "52e6b1a6070492c4d3e200c75e88e78b7f6892a6 fix: keep local Gold usable when Polars cannot load (#109)",
     "91f244074b5825fc465b52bac8bc316593ea7586 Add Power BI Securities Finance and prime analytics guides (#108)",
     "e4abef0eaac850f20c269204231c2d4d1bd13007 perf: bound Gold calendar memory with streaming generation and writes (#107)",
     "6c469f732295816a1666085c384b2e12030118fa Make routine Gold incremental and streamline terminal calculations (#106)"
   ],
-  "reviewed_digest": "158bad3555026bfd94ea62ef240b907f8f58a647f2d5c59243e8f70d49e13485",
+  "reviewed_digest": "a03179e74d18bfe15ccc517ed4e9a33d385f981a4d9cf73013127c1e00edca50",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-18T03:39:58Z | independent-macro-chronological-ecb
+
+Work performed: Implemented automatic chronological ECB release catch-up, separated CLI macro runs from opt-in combined ECB execution, clarified README and Dagster routines, and removed 26 untracked duplicate copies at the user's request.
+Stopping point: Live Dagster ECB run 84e6b6a9-7c4f-4c81-a450-7b93d5fc618a recovered November 16 then November 17 with complete coverage and 31,368 current securities; a subsequent CLI poll returned no new releases.
+Highest priority: Review independent macro and chronological ECB changes
+Next pickup: Review the fix/ecb-chronological-catchup change, reload the Dagster code location after rollout, and launch the documented independent macro and ECB jobs with strict gap handling.
+Verification: Fresh final full suite: 2,117 passed and 23 optional skips after updating combined-mode tests to request ECB explicitly. Also 61 focused tests passed, live Dagster catch-up succeeded, CLI repoll was idempotent, and no new documentation link issues were found. Earlier run fb2de09fd0cc45b387f198be4ff88894 completed Gold successfully but failed its ECB stage before this repair; its two stale PCE rejects and unmatched FOMC date remain separate follow-ups.
 
 ### Checkpoint 2026-11-18T01:19:21Z | canonical-handoff-bootstrap
 

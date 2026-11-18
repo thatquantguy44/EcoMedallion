@@ -152,6 +152,23 @@ class _Client:
     def fetch_rss(self):
         return self.rss
 
+    def search_releases(self, start, end):
+        from fred_pipeline.ecb_eligible_assets import RSSRelease, ECB_ZONE
+
+        results = []
+        for url, payload in self.releases.items():
+            release = parse_release_message(payload, url=url)
+            day = (
+                datetime.fromisoformat(release.publication_at_utc)
+                .astimezone(ECB_ZONE)
+                .date()
+            )
+            if start <= day <= end:
+                results.append(
+                    RSSRelease(release.release_title, url, release.publication_at_utc)
+                )
+        return results
+
     def fetch_release(self, url):
         return self.releases[url]
 

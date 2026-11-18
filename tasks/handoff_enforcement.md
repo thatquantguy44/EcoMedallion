@@ -7,8 +7,10 @@ their requirements and historical evidence.
 Implementation status: steps 1–4 are implemented. The full repository suite
 passed with 2,084 tests and 23 optional skips; targeted checkpoint tests passed.
 The development pipeline completed extraction (2,100 successful series, two
-stale-data rejects) and FOMC refresh, and Gold remains in progress. Final
-checkpoint/delivery references will be recorded in the canonical master.
+stale-data rejects), FOMC refresh and Gold. Its ECB stage failed on a missed
+release. The [chronological catch-up work](ecb_chronological_catchup.md) repaired
+that frontier through November 17; current results and pickup are recorded in
+the canonical master.
 
 1. Implement dependency-free parsing, staged Git context and commit validation.
    Verify with temporary real repositories, partial staging and actual hooks.

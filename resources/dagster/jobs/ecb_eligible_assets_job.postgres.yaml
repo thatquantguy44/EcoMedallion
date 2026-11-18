@@ -1,4 +1,5 @@
 # Signed, security-level ECB MID eligible assets, separate from macro series.
+# Recovers releases missing from RSS and ingests oldest-first automatically.
 environment: dev
 backend: postgres
 allow_gap: false

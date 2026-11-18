@@ -24,7 +24,7 @@ import tempfile
 import uuid
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone, tzinfo
+from datetime import date, datetime, timedelta, timezone, tzinfo
 from decimal import Decimal, InvalidOperation
 from email.utils import parsedate_to_datetime
 from pathlib import Path
@@ -34,6 +34,7 @@ from zoneinfo import ZoneInfo
 
 from fred_pipeline.sources.base import HTTPSource, SourceError
 from fred_pipeline.ecb_writer_lock import live_ecb_writer
+from fred_pipeline.ecb_calendar import is_target_operating_day
 
 RSS_URL = "https://mid.ecb.europa.eu/rss/mid.xml"
 RELEASE_TITLE = "List of eligible marketable assets"
@@ -336,6 +337,50 @@ def parse_rss(xml_bytes: bytes) -> list[RSSRelease]:
             )
         )
     return sorted(releases, key=lambda item: item.published_at)
+
+
+def parse_release_search(xml_bytes: bytes, *, base_url: str) -> list[RSSRelease]:
+    """Validate MID SOAP discovery metadata before following its release links."""
+    try:
+        root = ET.fromstring(xml_bytes)
+        if any(
+            _local_name(n.tag) in {"Fault", "faultstring"}
+            or (_local_name(n.tag) == "errorOutput" and (n.text or "").strip())
+            for n in root.iter()
+        ):
+            raise ValueError("MID search returned a fault or error")
+        counts = [n for n in root.iter() if _local_name(n.tag) == "resultsCount"]
+        rows = [n for n in root.iter() if _local_name(n.tag) == "results" and list(n)]
+        if len(counts) != 1 or int(counts[0].text or "") != len(rows):
+            raise ValueError("MID search results count is missing or incomplete")
+        releases = []
+        origin = urlparse(base_url)
+        for node in rows:
+            values = {_local_name(n.tag): (n.text or "").strip() for n in node}
+            if (
+                values.get("releaseType") != RELEASE_TYPE
+                or values.get("releaseTitle") != RELEASE_TITLE
+            ):
+                raise ValueError("unexpected MID search release identity")
+            published = datetime.strptime(
+                values["publicationDate"], "%d/%m/%Y %H:%M:%S"
+            ).replace(tzinfo=ECB_ZONE)
+            url = values["linkToPublication"]
+            if origin.scheme == "https":
+                url = url.replace("http://", "https://", 1)
+            parsed = urlparse(url)
+            if (parsed.scheme, parsed.netloc) != (origin.scheme, origin.netloc):
+                raise ValueError(
+                    "MID search release link is outside the selected origin"
+                )
+            releases.append(
+                RSSRelease(
+                    RELEASE_TITLE, url, published.astimezone(timezone.utc).isoformat()
+                )
+            )
+        return sorted(releases, key=lambda item: item.published_at)
+    except (ET.ParseError, ValueError, KeyError) as exc:
+        raise ECBReleaseValidationError(f"invalid MID release search: {exc}") from exc
 
 
 @timed("ecb_assets.parse_release", log_completion=False)
@@ -841,7 +886,7 @@ class ECBMIDClient(HTTPSource):
             "session": session,
             "timeout": timeout,
             "max_retries": max_retries,
-            "rate_limit_per_minute": rate_limit_per_minute,
+            "rate_limit_per_minute": min(rate_limit_per_minute, 60),
         }
         if sleep is not None:
             kwargs["sleep"] = sleep
@@ -849,6 +894,60 @@ class ECBMIDClient(HTTPSource):
 
     def _request_headers(self) -> dict[str, str]:
         return {"Accept": "application/xml, application/rss+xml, */*"}
+
+    def _send(self, url: str, query: dict[str, Any], method: str) -> Any:
+        if method == "POST" and url == f"{self.base_url}/searchReleases":
+            envelope = ET.Element("{http://schemas.xmlsoap.org/soap/envelope/}Envelope")
+            body = ET.SubElement(
+                envelope, "{http://schemas.xmlsoap.org/soap/envelope/}Body"
+            )
+            search = ET.SubElement(body, "{searchReleases}searchReleases")
+            for name, value in query.items():
+                ET.SubElement(search, name).text = value
+            return self._session.post(
+                url,
+                data=ET.tostring(envelope, encoding="utf-8", xml_declaration=True),
+                headers={
+                    **self._request_headers(),
+                    "Content-Type": "text/xml; charset=utf-8",
+                    "SOAPAction": "searchReleases",
+                },
+                timeout=self.timeout,
+            )
+        return super()._send(url, query, method)
+
+    @timed("ecb_assets.search_releases", log_completion=False)
+    def search_releases(self, start: date, end: date) -> list[RSSRelease]:
+        """Discover missed signed releases in bounded, inclusive 31-day windows."""
+        releases = []
+        while start <= end:
+            stop = min(start + timedelta(days=30), end)
+            payload = self._request(
+                "searchReleases",
+                {
+                    "releaseType": RELEASE_TYPE,
+                    "releaseTitle": RELEASE_TITLE,
+                    "startPublicationDate": start.strftime("%d/%m/%Y"),
+                    "endPublicationDate": stop.strftime("%d/%m/%Y"),
+                    "sortBy": "publicationDate",
+                    "sortFlag": "ASC",
+                },
+                method="POST",
+                as_bytes=True,
+            )
+            found = parse_release_search(payload, base_url=self.base_url)
+            if any(
+                not start
+                <= datetime.fromisoformat(r.published_at).astimezone(ECB_ZONE).date()
+                <= stop
+                for r in found
+            ):
+                raise ECBReleaseValidationError(
+                    "MID search returned a release outside its requested date window"
+                )
+            releases.extend(found)
+            start = stop + timedelta(days=1)
+        return sorted(releases, key=lambda item: item.published_at)
 
     @timed("ecb_assets.discovery", log_completion=False)
     def fetch_rss(self) -> bytes:
@@ -1189,6 +1288,34 @@ class ECBEligibleAssetsPipeline:
         latest = self.repository.latest_release()
         if latest:
             cutoff = datetime.fromisoformat(str(latest["publication_at_utc"]))
+            start = cutoff.astimezone(ECB_ZONE).date()
+            end = max(
+                (
+                    datetime.fromisoformat(item.published_at)
+                    .astimezone(ECB_ZONE)
+                    .date()
+                    for item in items
+                ),
+                default=datetime.now(ECB_ZONE).date(),
+            )
+            # RSS is a finite, mixed-purpose feed. Search from the accepted
+            # baseline rather than comparing a multi-day diff to a daily update.
+            items.extend(self.client.search_releases(start, max(start, end)))
+        discovered = {}
+        for item in items:
+            previous = discovered.get(item.url)
+            if previous and datetime.fromisoformat(
+                previous.published_at
+            ) != datetime.fromisoformat(item.published_at):
+                raise ECBReleaseValidationError(
+                    "conflicting publication timestamps for one ECB release URL"
+                )
+            discovered[item.url] = item
+        items = sorted(
+            discovered.values(),
+            key=lambda item: datetime.fromisoformat(item.published_at),
+        )
+        if latest:
             items = [
                 item
                 for item in items
@@ -1222,6 +1349,12 @@ class ECBEligibleAssetsPipeline:
 
         artifacts: dict[str, bytes] = {}
         try:
+            if rss_pub_at is not None and datetime.fromisoformat(
+                rss_pub_at
+            ) != datetime.fromisoformat(release.publication_at_utc):
+                raise ECBReleaseValidationError(
+                    "discovery publication timestamp does not match the ECB release header"
+                )
             latest = self.repository.latest_release()
             if latest and datetime.fromisoformat(
                 release.publication_at_utc
@@ -1292,17 +1425,34 @@ class ECBEligibleAssetsPipeline:
             prior = self.repository.current_assets()
             changes = diff_assets(prior, full.rows)
             source_noop_updates: tuple[str, ...] = ()
-            if prior:
+            if latest:
                 reconciliation_result = reconcile_update(
                     changes, update.rows, prior=prior, current=full.rows
                 )
                 source_noop_updates = reconciliation_result.source_noop_updates
+                missing_dates = []
+                day = datetime.fromisoformat(
+                    str(latest["publication_at_utc"])
+                ).astimezone(ECB_ZONE).date() + timedelta(days=1)
+                current_day = (
+                    datetime.fromisoformat(release.publication_at_utc)
+                    .astimezone(ECB_ZONE)
+                    .date()
+                )
+                while day < current_day:
+                    if is_target_operating_day(day):
+                        missing_dates.append(day.isoformat())
+                    day += timedelta(days=1)
+                if missing_dates and not allow_gap:
+                    raise ECBReconciliationError(
+                        f"missing intermediate TARGET release(s): {missing_dates[:10]}; recover earlier releases before ingesting this release"
+                    )
                 if not reconciliation_result.matched and not allow_gap:
                     raise ECBReconciliationError(
                         "full/update reconciliation failed: "
                         f"{reconciliation_result.detail}"
                     )
-                if reconciliation_result.matched:
+                if reconciliation_result.matched and not missing_dates:
                     reconciliation = (
                         "matched_with_source_noops"
                         if source_noop_updates

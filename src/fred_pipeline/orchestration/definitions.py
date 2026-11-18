@@ -54,14 +54,14 @@ JOB_SPECS = (
         "macro_pipeline_job",
         MacroPipelineConfig,
         "macro_pipeline",
-        "Manifest-driven Bronze/Silver/Gold pipeline; separate ECB ownership.",
+        "Macro Bronze/Silver/Gold pipeline; refresh FOMC before Gold by default. ECB runs independently.",
         "warehouse_writer",
     ),
     JobSpec(
         "ecb_eligible_assets_job",
         ECBEligibleAssetsConfig,
         "ecb_eligible_assets",
-        "Poll and verify signed ECB security-level eligible-assets releases.",
+        "Discover missed ECB releases and verify/ingest oldest-first; quarantine failures before advancing.",
         "ecb_writer",
     ),
     JobSpec(
