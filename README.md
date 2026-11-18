@@ -57,8 +57,9 @@ Run **macro/FOMC → successful Gold and readiness checks → report exports →
 Power BI to the published version → refresh**. Current report exports require no
 ECB security-level job. The data reliability report can also run independently
 for diagnosis. Dagster jobs are registered for manual launch; no automatic export
-schedule is enabled. Persist worker paths using the
-[environment template](resources/powerbi-exports.env.example) and the
+schedule is enabled. Worker settings live in repository-root `worker.env`
+(Git-ignored), beside `.env`. Persist worker paths using the
+[environment template](worker.env.example) and the
 [worker setup instructions](docs/powerbi/report-exports.md#persist-paths-for-the-worker).
 Use a [dedicated read-only identity](docs/powerbi/report-exports.md#dedicated-read-only-export-identity)
 for the export profile so ingestion retains its own credentials.

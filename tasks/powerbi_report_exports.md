@@ -32,7 +32,8 @@ import jobs.
 - [x] Configure the selected project-local primary at
   `data/powerbi_exports/primary` for all ten reports.
 - [x] Persist absolute paths in the ignored `.env` and
-  `data/powerbi_exports/worker.env` (mode 0600); keep portable examples in Git.
+  `data/powerbi_exports/worker.env` (initial location, since moved to repository-root
+  `worker.env` as recorded below; mode 0600); keep portable examples in Git.
 - [x] Verify all ten resolved configurations and create/rename/remove access.
 - [x] Run a live Dagster funding/liquidity export into the persistent primary.
 - [x] Supply a dedicated read-only DSN and restart Dagster workers with the
@@ -78,3 +79,17 @@ Initial webserver startup was slow during package file imports; it subsequently
 served its repository inventory and launched the queued worker successfully.
 Full-suite evidence remains the earlier checkpoint's result. Power BI gateway
 validation and a login/reboot supervisor remain separate follow-up work.
+
+## Worker environment location
+
+Moved the real environment from the data output directory to repository-root
+`worker.env`, beside `.env`, with byte-identical contents and mode 0600. The
+root file is explicitly Git-ignored. Replaced the resources template with
+repository-root `worker.env.example` containing only placeholders, and updated
+README/setup/source commands. The old data-directory file was removed by the
+move; existing running services retain their already-loaded environment.
+
+Verified shell syntax, example variable names, real-file exclusion/example
+trackability, matching `.env` values, and resolution of all ten report settings
+from the relocated file. Runtime implementation and database grants were not
+changed; earlier test and worker evidence above is carried forward.
