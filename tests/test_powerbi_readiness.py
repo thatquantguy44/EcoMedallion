@@ -85,7 +85,7 @@ def test_historical_entity_warning_is_visible_and_strictness_is_configurable():
 
 def test_calendar_checks_coverage_instead_of_age_of_maximum_date():
     s = stats()
-    s.update(min_date="1900-01-01", max_date="2030-01-01")
+    s.update(min_date="1900-01-01", max_date="2030-01-01", as_of_rows=1)
     assert ready.evaluate_table("DimDate", s, {"min_rows": 1}, AS_OF)["ready"]
     s["max_date"] = "2026-11-17"
     assert not ready.evaluate_table("DimDate", s, {"min_rows": 1}, AS_OF)["ready"]
@@ -124,3 +124,26 @@ def test_type_compatibility_accepts_legacy_dates_and_booleans_but_not_json():
     assert ready.compatible_type("bool", 23)
     assert not ready.compatible_type("date", 3802)
     assert not ready.compatible_type("float", 17)
+
+
+def test_fingerprint_distinguishes_endpoints_even_when_private_server_ips_match():
+    from types import SimpleNamespace
+
+    class Cursor:
+        def fetchone(self):
+            return {"db": "macro", "address": "172.18.0.2/32", "port": 5432}
+
+    def connection(host):
+        return SimpleNamespace(
+            info=SimpleNamespace(host=host, port=55432), execute=lambda sql: Cursor()
+        )
+
+    assert ready.postgres_fingerprint(
+        connection("warehouse-a")
+    ) != ready.postgres_fingerprint(connection("warehouse-b"))
+
+
+def test_calendar_range_does_not_hide_missing_as_of_row():
+    s = stats()
+    s.update(min_date="1900-01-01", max_date="2030-01-01", as_of_rows=0)
+    assert not ready.evaluate_table("DimDate", s, {"min_rows": 1}, AS_OF)["ready"]

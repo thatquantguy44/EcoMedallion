@@ -7,11 +7,11 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Created feature/powerbi-backend-readiness from latest main; specified Spec 020, implemented configurable read-only report contracts and SQL audits for schema, counts, normalized keys and freshness, and recorded the first live findings.
-Stopping point: Readiness foundation is tested against all 22 shared inputs. Checked exports, readable summaries and Gold-to-export Dagster automation are the remaining authorized slices.
+Work performed: Implemented same-snapshot checked exports, diagnostic isolation, atomic escaped HTML/JSON summaries and an all-report CLI; ran every report export using the dedicated read-only identity.
+Stopping point: All ten diagnostic exports completed: 48 typed Parquet files and 47,906,137 rows, with matching manifest, footer and validation counts. Six reports remain unready; diagnostic artifacts did not advance accepted pointers. Dagster automation is the remaining implementation/rollout slice.
 Highest priority: Complete backend readiness and automated exports
-Next pickup: Implement validation inside extraction transactions, labelled diagnostic exports without accepted-pointer updates, HTML/JSON summaries, and deterministic Gold-to-readiness-to-export sensors; then run all ten exports using the dedicated identity.
-Verification: 11 focused readiness tests passed. The live read-only audit completed for all 22 inputs with no duplicate or null business keys: six reports failed readiness, two warned and two passed. Failures identify stale benchmark/research groups, factors ending in 2023 and empty staleness metadata. Power BI access is unavailable and is not a prerequisite for the backend work.
+Next pickup: Finish and activate the verified source-fingerprint-aware Gold-to-readiness-to-export sensors, run an actual readiness worker to prove the failure gate, document the backend workflow and run the full regression suite.
+Verification: 29 focused delivery/core tests passed; the broader worktree backend suite reached 111 passing checks including disposable PostgreSQL SQL edge cases and Dagster run-context tests. Real diagnostic suite 20261118T051216Z-9a9f770a86d146aebaea04adb5fac1a8 contains 48 typed files, 47,906,137 rows and 746.6 MiB, with powerbi_export_ro identity on all ten exports. Artifact schemas, counts and diagnostic isolation passed. Browser rendering could not be inspected because no browser is available; HTML content and escaping are tested.
 
 ## Next up
 
@@ -30,32 +30,41 @@ Verification: 11 focused readiness tests passed. The live read-only audit comple
 <!-- handoff-context:start -->
 {
   "changed_paths": [
-    "config/powerbi_readiness.yml",
     "docs/handoff.md",
-    "specs/spec020/README.md",
+    "scripts/powerbi_exports/validate_reports.py",
+    "src/fred_pipeline/powerbi_delivery.py",
     "src/fred_pipeline/powerbi_readiness.py",
-    "tasks/plan.md",
+    "src/fred_pipeline/powerbi_reports.py",
     "tasks/powerbi_backend_readiness.md",
-    "tasks/todo.md",
-    "tests/test_powerbi_readiness.py"
+    "tests/test_powerbi_delivery.py",
+    "tests/test_powerbi_readiness.py",
+    "tests/test_powerbi_readiness_postgres.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "c3d499f1d016355e649f9920929f96bb3915d91d",
-  "project_digest": "37b955e1a523dacd0ca0a7c936072ef3932ff00d3b6650f1d65e270ba58322f3",
+  "prior_head": "45683869fe6ef3f6da2b23d839f20b3f051c2658",
+  "project_digest": "41fe01ddee29f7acd1d9cfb8df1912b5b8ed20e2f347a8a690574115ec3aac78",
   "recent_commits": [
+    "45683869fe6ef3f6da2b23d839f20b3f051c2658 feat: audit report schema keys counts and freshness",
     "c3d499f1d016355e649f9920929f96bb3915d91d chore: move worker environment and example to project root (#114)",
     "76fad2984d4e87411714d2adc1248f4bff6611e0 Configure persistent Power BI destinations and dedicated read-only workers (#113)",
     "fc72e2dffc6d5d555c2c5b387c88fd894d9110ef feat: export each Power BI report to configurable destinations (#112)",
-    "a748624ff21d02b8039c59f0ce35ae76c53a0021 fix: recover ECB releases in order and separate routine macro jobs (#111)",
-    "1779c093e8396071eff2cd95fdbfb7f226fe0697 feat: enforce canonical handoff checkpoints in Git and filesystem workflows (#110)"
+    "a748624ff21d02b8039c59f0ce35ae76c53a0021 fix: recover ECB releases in order and separate routine macro jobs (#111)"
   ],
-  "reviewed_digest": "b7d75ed91eecb31dbfbf37367f03acd35e7536ca3c265476f396cd54fcbbf339",
+  "reviewed_digest": "7385f395385814fa3ff5c5cff27eac69630dbe28c5de32f3bcfbc4873c06bbd8",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-18T05:55:59Z | spec020-checked-delivery
+
+Work performed: Implemented same-snapshot checked exports, diagnostic isolation, atomic escaped HTML/JSON summaries and an all-report CLI; ran every report export using the dedicated read-only identity.
+Stopping point: All ten diagnostic exports completed: 48 typed Parquet files and 47,906,137 rows, with matching manifest, footer and validation counts. Six reports remain unready; diagnostic artifacts did not advance accepted pointers. Dagster automation is the remaining implementation/rollout slice.
+Highest priority: Complete backend readiness and automated exports
+Next pickup: Finish and activate the verified source-fingerprint-aware Gold-to-readiness-to-export sensors, run an actual readiness worker to prove the failure gate, document the backend workflow and run the full regression suite.
+Verification: 29 focused delivery/core tests passed; the broader worktree backend suite reached 111 passing checks including disposable PostgreSQL SQL edge cases and Dagster run-context tests. Real diagnostic suite 20261118T051216Z-9a9f770a86d146aebaea04adb5fac1a8 contains 48 typed files, 47,906,137 rows and 746.6 MiB, with powerbi_export_ro identity on all ten exports. Artifact schemas, counts and diagnostic isolation passed. Browser rendering could not be inspected because no browser is available; HTML content and escaping are tested.
 
 ### Checkpoint 2026-11-18T05:07:54Z | spec020-readiness-foundation
 

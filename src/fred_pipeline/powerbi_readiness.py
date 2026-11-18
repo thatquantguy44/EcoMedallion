@@ -122,6 +122,7 @@ def load_policy(path: Path | None = None) -> dict:
         not isinstance(data, dict)
         or set(data)
         - {"version", "timezone", "statement_timeout_seconds", "defaults", "tables"}
+        or type(data.get("version")) is not int
         or data.get("version") != 1
     ):
         raise ValueError("Invalid readiness policy")
@@ -132,6 +133,10 @@ def load_policy(path: Path | None = None) -> dict:
     overrides = data.get("tables", {})
     if not isinstance(overrides, dict) or set(overrides) - CONTRACTS.keys():
         raise ValueError("Unknown readiness table")
+    if not isinstance(data.get("defaults", {}), dict) or any(
+        not isinstance(v, dict) for v in overrides.values()
+    ):
+        raise ValueError("Readiness defaults and table options must be mappings")
     defaults = {
         "min_rows": 1,
         "max_age_days": 7,
@@ -221,7 +226,12 @@ def evaluate_table(name: str, stats: dict, policy: dict, as_of: date) -> dict:
     if CONTRACTS[name].calendar:
         check(
             "calendar_coverage",
-            bool(minimum and maximum and minimum <= as_of <= maximum),
+            bool(
+                minimum
+                and maximum
+                and minimum <= as_of <= maximum
+                and stats.get("as_of_rows") == 1
+            ),
             f"{minimum} through {maximum}",
         )
     else:
@@ -233,8 +243,8 @@ def evaluate_table(name: str, stats: dict, policy: dict, as_of: date) -> dict:
         )
         check(
             "future_dates",
-            maximum is not None
-            and maximum
+            maximum is None
+            or maximum
             <= as_of + timedelta(days=policy.get("future_tolerance_days", 1)),
             str(maximum),
         )
@@ -273,6 +283,8 @@ def postgres_fingerprint(connection) -> str:
             "SELECT current_database() AS db, inet_server_addr()::text AS address, inet_server_port() AS port"
         )
     )
+    row["endpoint_host"] = connection.info.host
+    row["endpoint_port"] = connection.info.port
     return hashlib.sha256(json.dumps(row, sort_keys=True).encode()).hexdigest()
 
 
@@ -409,6 +421,16 @@ def inspect_table(connection, name: str, options: dict, as_of: date) -> dict:
             )
         )
     )
+    if contract.calendar:
+        condition = sql.SQL(" AND ") if name == "DimFedwire" else sql.SQL(" WHERE ")
+        counts["as_of_rows"] = _row(
+            connection.execute(
+                sql.SQL("SELECT COUNT(*) AS n FROM {}{}{}{}::date=%s").format(
+                    relation, where, condition, sql.Identifier(contract.date_column)
+                ),
+                (as_of,),
+            )
+        )["n"]
     counts = json.loads(json.dumps(counts, default=str))
     return evaluate_table(name, counts, options, as_of)
 

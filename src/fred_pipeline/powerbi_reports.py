@@ -212,7 +212,15 @@ def load_settings(
 
 
 def extract_snapshot(
-    output: Path, report_id: str, batch_size: int, dsn_env: str
+    output: Path,
+    report_id: str,
+    batch_size: int,
+    dsn_env: str,
+    *,
+    validation_policy=None,
+    diagnostic=False,
+    as_of=None,
+    expected_fingerprint=None,
 ) -> dict:
     import psycopg
     import pyarrow as pa
@@ -223,6 +231,18 @@ def extract_snapshot(
         raise ValueError(f"Set {dsn_env} to a read-only PostgreSQL DSN")
     with psycopg.connect(dsn) as connection:
         connection.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+        if validation_policy is not None:
+            from fred_pipeline.powerbi_readiness import validate_connection
+            from fred_pipeline.powerbi_delivery import ReadinessFailure
+
+            validation = validate_connection(
+                connection, report_id, validation_policy, as_of, expected_fingerprint
+            )
+            (output / "readiness.json").write_text(
+                json.dumps(validation, indent=2) + "\n"
+            )
+            if not validation["ready"] and not diagnostic:
+                raise ReadinessFailure(validation)
         return {
             name: export_table(connection, pa, parquet, output, name, batch_size)
             for name in REPORTS[report_id]
@@ -241,8 +261,14 @@ class PublicationError(RuntimeError):
     """Safe destination states; original exceptions stay out of launch output."""
 
     def __init__(
-        self, run_id: str, states: dict[str, str], phase: str, error_type: str
+        self,
+        run_id: str,
+        states: dict[str, str],
+        phase: str,
+        error_type: str,
+        validation=None,
     ):
+        self.validation = validation
         self.run_id = run_id
         self.states = states.copy()
         self.phase = phase
@@ -257,12 +283,22 @@ def run_report(
     output_dirs: Sequence[Path],
     batch_size: int = 50_000,
     dsn_env: str = "FRED_POSTGRES_SERVICE_DSN",
+    *,
+    validation_policy=None,
+    diagnostic=False,
+    as_of=None,
+    expected_fingerprint=None,
+    source_gold_run_id=None,
 ) -> dict:
     if report_id not in REPORTS:
         raise ValueError("Unknown report ID")
     if type(batch_size) is not int or batch_size < 1:
         raise ValueError("batch_size must be positive")
+    if diagnostic and validation_policy is None:
+        raise ValueError("Diagnostic delivery requires validation")
     roots = validate_roots(output_dirs)
+    if diagnostic:
+        roots = tuple(root / "diagnostics" for root in roots)
     run_id = (
         datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex
     )
@@ -271,6 +307,7 @@ def run_report(
     partials = [root / f".{run_id}.partial" for root in scoped]
     pointer_temps = [root / f".latest-{run_id}.json" for root in scoped]
     phase = "locking"
+    validation_data = None
     try:
         with ExitStack() as locks, TemporaryDirectory(prefix="powerbi-export-") as temp:
             # Exclusive creation works on Windows and POSIX; no automatic stale
@@ -286,11 +323,27 @@ def run_report(
                     )
             spool = Path(temp)
             phase = "extraction"
-            tables = extract_snapshot(spool, report_id, batch_size, dsn_env)
+            if validation_policy is None:
+                tables = extract_snapshot(spool, report_id, batch_size, dsn_env)
+            else:
+                tables = extract_snapshot(
+                    spool,
+                    report_id,
+                    batch_size,
+                    dsn_env,
+                    validation_policy=validation_policy,
+                    diagnostic=diagnostic,
+                    as_of=as_of,
+                    expected_fingerprint=expected_fingerprint,
+                )
+                validation_data = json.loads((spool / "readiness.json").read_text())
             for table in tables.values():
                 table["sha256"] = checksum(spool / table["file"])
             manifest = {
                 "contract_version": 1,
+                "diagnostic": diagnostic,
+                "source_gold_run_id": source_gold_run_id,
+                "validation": validation_data,
                 "report_id": report_id,
                 "report_guide": f"docs/powerbi/reports/{report_id}.md",
                 "run_id": run_id,
@@ -313,6 +366,9 @@ def run_report(
                 states[str(i)] = "version_ready"
             phase = "pointer_publication"
             for i, (root, pointer) in enumerate(zip(scoped, pointer_temps)):
+                if diagnostic:
+                    states[str(i)] = "diagnostic"
+                    continue
                 pointer.write_text(
                     json.dumps({"run_id": run_id, "directory": run_id}) + "\n"
                 )
@@ -320,12 +376,17 @@ def run_report(
                 states[str(i)] = "published"
             return {
                 "report_id": report_id,
+                "validation": validation_data,
                 "run_id": run_id,
                 "destinations": states,
                 "tables": tables,
             }
     except Exception as exc:
-        raise PublicationError(run_id, states, phase, type(exc).__name__) from None
+        validation_data = getattr(exc, "report", validation_data)
+        phase = "readiness" if hasattr(exc, "report") else phase
+        raise PublicationError(
+            run_id, states, phase, type(exc).__name__, validation_data
+        ) from None
     finally:
         for path in partials:
             shutil.rmtree(path, ignore_errors=True)
