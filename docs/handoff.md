@@ -7,11 +7,11 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Completed Spec 020 backend readiness, same-snapshot checked exports, standalone HTML/JSON summaries and verified Gold-to-readiness-to-ten-export Dagster automation; enabled both sensors in the local deployment.
-Stopping point: All four backend requirements are implemented on feature/powerbi-backend-readiness. All ten diagnostic exports completed as powerbi_export_ro; six data-readiness failures intentionally block normal publication. The README and runbooks explain configuration, execution and recovery without Power BI.
+Work performed: Implemented Spec 021 FRED-only capture-time market report snapshots on feat/premarket-report-snapshots: read-only SQLite/PostgreSQL extraction, bounded calculation windows, 1/5/21-observation changes, latest-common-date rate spreads, immutable checksummed JSON and consumer context. Ingestion, storage and calculations stay upstream; the existing backend-readiness priority is reaffirmed.
+Stopping point: Ready for PR review. Live PostgreSQL acceptance, persistent delivery and QuantSmith runner attachment remain open. No source connector, schema migration, production job, schedule activation or readiness-threshold change was made.
 Highest priority: Resolve backend dataset readiness failures
-Next pickup: Review and merge the backend readiness branch, then repair stale benchmark/research coverage, factors ending in December 2023 and empty SeriesStaleness metadata; rerun readiness before accepted exports. Preserve policy thresholds and existing stopped ECB schedules.
-Verification: Final full suite: 2,207 passed, 20 optional skips and 18 existing backfill deprecation warnings; 87 focused backend checks passed. All ten real read-only diagnostic exports produced 48 typed files and 47,906,137 rows, with matching footer/manifest/validation counts and preserved accepted pointers. Live queued readiness run 28fe833e-ea86-4703-8b54-45d8816e5ed9 failed honestly with zero export runs/materializations. Both sensors are running with error-free ticks and healthy daemons; all three ECB schedules remain stopped. The successful chain and replay behavior are covered using actual Dagster run-event contexts. Lint, formatting, dependency consistency, new documentation links and credential canary checks passed. Two pre-existing README links remain broken; browser rendering and Windows CI were not verified locally.
+Next pickup: Repair stale benchmark/research coverage, factors ending in December 2023 and empty SeriesStaleness metadata; rerun readiness before accepted exports. Review Spec 021 as a separate additive upstream export.
+Verification: 21 focused snapshot tests passed; the full regression suite passed 2,110 tests with 91 optional skips after removing inherited unsupported NO_PROXY CIDR settings from the test process. The three proxy failures reproduced on the unchanged base. Ruff, compilation, documentation staleness and wheel/module inclusion checks passed. Real SQLite merge retries, corrections/reversions, read-only export and CLI consumption passed with socket connections blocked. A bundled PostgreSQL startup was blocked by local socket restrictions; a dedicated opt-in disposable-DB qualification test is supplied, not claimed passed. Existing backend operational evidence is carried forward, not rerun.
 
 ## Next up
 
@@ -31,45 +31,40 @@ Verification: Final full suite: 2,207 passed, 20 optional skips and 18 existing 
 <!-- handoff-context:start -->
 {
   "changed_paths": [
-    ".github/workflows/ci.yml",
     "README.md",
-    "docs/deployment/dagster_runbook.md",
+    "config/report_snapshot.json",
     "docs/handoff.md",
-    "docs/powerbi/README.md",
-    "docs/powerbi/backend-validation.md",
-    "docs/powerbi/report-exports.md",
-    "resources/dagster/jobs/powerbi_readiness_job.yaml",
-    "specs/spec020/README.md",
-    "src/fred_pipeline/job_runtime.py",
-    "src/fred_pipeline/orchestration/config.py",
-    "src/fred_pipeline/orchestration/definitions.py",
-    "src/fred_pipeline/orchestration/powerbi_automation.py",
-    "src/fred_pipeline/powerbi_readiness.py",
-    "src/fred_pipeline/powerbi_reports.py",
-    "tasks/powerbi_backend_readiness.md",
-    "tests/test_powerbi_automation.py",
-    "tests/test_powerbi_readiness.py",
-    "tests/test_powerbi_readiness_postgres.py",
-    "tests/test_powerbi_report_exports.py",
-    "worker.env.example"
+    "docs/reporting/market_report_snapshots.md",
+    "specs/spec021/README.md",
+    "src/fred_pipeline/report_snapshot.py",
+    "tests/test_report_snapshot.py",
+    "tests/test_report_snapshot_postgres.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "ee918f4aaffbdb71083b471bc9a0b9973454fdd5",
-  "project_digest": "bb9f43a56179359716ea3e59998f6f0acaf834768481942b2e82e05d045f6246",
+  "prior_head": "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e",
+  "project_digest": "7096f790892b288a72959bd19183f5d4dd339cc36a1ffb5cf0b7237b2f6a29fe",
   "recent_commits": [
-    "ee918f4aaffbdb71083b471bc9a0b9973454fdd5 feat: gate report publication and write diagnostic validation summaries",
-    "45683869fe6ef3f6da2b23d839f20b3f051c2658 feat: audit report schema keys counts and freshness",
+    "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)",
     "c3d499f1d016355e649f9920929f96bb3915d91d chore: move worker environment and example to project root (#114)",
     "76fad2984d4e87411714d2adc1248f4bff6611e0 Configure persistent Power BI destinations and dedicated read-only workers (#113)",
-    "fc72e2dffc6d5d555c2c5b387c88fd894d9110ef feat: export each Power BI report to configurable destinations (#112)"
+    "fc72e2dffc6d5d555c2c5b387c88fd894d9110ef feat: export each Power BI report to configurable destinations (#112)",
+    "a748624ff21d02b8039c59f0ce35ae76c53a0021 fix: recover ECB releases in order and separate routine macro jobs (#111)"
   ],
-  "reviewed_digest": "8c545a0a8633c3dedbf7f72d1627f0e5f9184358de1604bdfd294cc73a96701b",
+  "reviewed_digest": "7f1e41651f06b84d37b11a7220311554f301532a595322126046291c8893b280",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-18T11:38:30Z | spec021-market-report-snapshots
+
+Work performed: Implemented Spec 021 FRED-only capture-time market report snapshots on feat/premarket-report-snapshots: read-only SQLite/PostgreSQL extraction, bounded calculation windows, 1/5/21-observation changes, latest-common-date rate spreads, immutable checksummed JSON and consumer context. Ingestion, storage and calculations stay upstream; the existing backend-readiness priority is reaffirmed.
+Stopping point: Ready for PR review. Live PostgreSQL acceptance, persistent delivery and QuantSmith runner attachment remain open. No source connector, schema migration, production job, schedule activation or readiness-threshold change was made.
+Highest priority: Resolve backend dataset readiness failures
+Next pickup: Repair stale benchmark/research coverage, factors ending in December 2023 and empty SeriesStaleness metadata; rerun readiness before accepted exports. Review Spec 021 as a separate additive upstream export.
+Verification: 21 focused snapshot tests passed; the full regression suite passed 2,110 tests with 91 optional skips after removing inherited unsupported NO_PROXY CIDR settings from the test process. The three proxy failures reproduced on the unchanged base. Ruff, compilation, documentation staleness and wheel/module inclusion checks passed. Real SQLite merge retries, corrections/reversions, read-only export and CLI consumption passed with socket connections blocked. A bundled PostgreSQL startup was blocked by local socket restrictions; a dedicated opt-in disposable-DB qualification test is supplied, not claimed passed. Existing backend operational evidence is carried forward, not rerun.
 
 ### Checkpoint 2026-11-18T06:23:41Z | spec020-automated-backend-complete
 

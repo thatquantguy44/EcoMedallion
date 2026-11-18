@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "series": [
+    {"source": "fred", "series_id": "DGS2", "units": "percent", "kind": "yield", "max_age_days": 5, "source_url": "https://fred.stlouisfed.org/series/DGS2"},
+    {"source": "fred", "series_id": "DGS5", "units": "percent", "kind": "yield", "max_age_days": 5, "source_url": "https://fred.stlouisfed.org/series/DGS5"},
+    {"source": "fred", "series_id": "DGS10", "units": "percent", "kind": "yield", "max_age_days": 5, "source_url": "https://fred.stlouisfed.org/series/DGS10"},
+    {"source": "fred", "series_id": "DGS30", "units": "percent", "kind": "yield", "max_age_days": 5, "source_url": "https://fred.stlouisfed.org/series/DGS30"},
+    {"source": "fred", "series_id": "SOFR", "units": "percent", "kind": "yield", "max_age_days": 5, "source_url": "https://fred.stlouisfed.org/series/SOFR"},
+    {"source": "fred", "series_id": "EFFR", "units": "percent", "kind": "yield", "max_age_days": 5, "source_url": "https://fred.stlouisfed.org/series/EFFR"},
+    {"source": "fred", "series_id": "IORB", "units": "percent", "kind": "yield", "max_age_days": 5, "source_url": "https://fred.stlouisfed.org/series/IORB"}
+  ],
+  "spreads": [
+    {"name": "2s10s", "long": "DGS10", "short": "DGS2"},
+    {"name": "5s30s", "long": "DGS30", "short": "DGS5"},
+    {"name": "sofr_iorb", "long": "SOFR", "short": "IORB"},
+    {"name": "effr_iorb", "long": "EFFR", "short": "IORB"}
+  ]
+}
