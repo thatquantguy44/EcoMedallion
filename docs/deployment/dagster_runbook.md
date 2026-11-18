@@ -64,7 +64,9 @@ for setup, the complete job catalog, configuration and failure recovery. Install
 the `powerbi-export` extra in the worker and reload the code location. Jobs use
 the separate `powerbi_export` pool with the instance default limit of one.
 Run them after verified Gold completion, before pinning and refreshing Power BI;
-no schedule or automatic dependency is enabled. Server-side
+the [backend readiness sensors](../powerbi/backend-validation.md#dagster-chain)
+provide the explicit Gold-to-export dependency when activated. No export
+cron schedule or Power BI Service refresh is added. Server-side
 `FRED_POWERBI_EXPORT_CONFIG` chooses the export configuration.
 
 ## Jobs and launch files

@@ -6,6 +6,9 @@ See [per-report export jobs](report-exports.md) for ten scripts and matching
 Dagster jobs, configurable fan-out to any number of destinations, and recovery.
 The original full-model snapshot exporter remains available.
 
+For a workflow that requires no Power BI access, use
+[backend validation and automated exports](backend-validation.md).
+
 ## Build order
 
 1. [Source and schema map](source-and-schema.md): select actual Gold objects and check their grain, units, and coverage.

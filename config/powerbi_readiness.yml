@@ -1,0 +1,25 @@
+version: 1
+timezone: America/New_York
+statement_timeout_seconds: 120
+defaults:
+  min_rows: 1
+  max_age_days: 7
+  future_tolerance_days: 1
+  require_all_groups: false
+tables:
+  FactFundingTape: {max_age_days: 14, require_all_groups: true}
+  FactFundingStress: {max_age_days: 7}
+  FactCredit: {require_all_groups: true}
+  FactCurveSpread: {require_all_groups: true}
+  FactBenchmark: {max_age_days: 14, require_all_groups: true}
+  FactMoneyMarket: {max_age_days: 14, require_all_groups: true}
+  FactETFConstituents: {max_age_days: 45, require_all_groups: true}
+  FactEquityFactors: {max_age_days: 75}
+  FactFactorImplied: {max_age_days: 75}
+  FactRecessionProb: {max_age_days: 75}
+  FactSeriesCorrelation: {max_age_days: 14, require_all_groups: true}
+  FactCrossSeriesRevised: {max_age_days: 75, require_all_groups: true}
+  FactCrossSeriesPIT: {max_age_days: 75, require_all_groups: true}
+  AuditRun: {max_age_days: 2}
+  SeriesRun: {max_age_days: 2}
+  SeriesStaleness: {max_age_days: 2, require_all_groups: true}

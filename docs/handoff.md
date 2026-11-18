@@ -7,54 +7,93 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Relocated the protected worker environment to repository-root worker.env beside .env, added root worker.env.example with portable placeholders, explicitly ignored the real file, and updated setup/source instructions.
-Stopping point: The real file moved with byte-identical contents and mode 0600; the prior data-directory worker file is absent. All ten report settings resolve from the root worker environment.
-Highest priority: Validate Power BI gateway refresh
-Next pickup: Use the repository-root worker.env for future launches, keep duplicated development .env settings synchronized, and validate gateway access, Gold readiness and a pinned complete snapshot before Power BI refresh.
-Verification: Fresh relocation checks passed for content preservation, permissions, shell syntax, required example keys, Git exclusion/example trackability, .env alignment and all ten report configurations. Runtime code and database grants are unchanged; earlier focused tests and successful queued-worker evidence are carried forward. The gateway-refresh priority is reaffirmed after this configuration-location cleanup.
+Work performed: Completed Spec 020 backend readiness, same-snapshot checked exports, standalone HTML/JSON summaries and verified Gold-to-readiness-to-ten-export Dagster automation; enabled both sensors in the local deployment.
+Stopping point: All four backend requirements are implemented on feature/powerbi-backend-readiness. All ten diagnostic exports completed as powerbi_export_ro; six data-readiness failures intentionally block normal publication. The README and runbooks explain configuration, execution and recovery without Power BI.
+Highest priority: Resolve backend dataset readiness failures
+Next pickup: Review and merge the backend readiness branch, then repair stale benchmark/research coverage, factors ending in December 2023 and empty SeriesStaleness metadata; rerun readiness before accepted exports. Preserve policy thresholds and existing stopped ECB schedules.
+Verification: Final full suite: 2,207 passed, 20 optional skips and 18 existing backfill deprecation warnings; 87 focused backend checks passed. All ten real read-only diagnostic exports produced 48 typed files and 47,906,137 rows, with matching footer/manifest/validation counts and preserved accepted pointers. Live queued readiness run 28fe833e-ea86-4703-8b54-45d8816e5ed9 failed honestly with zero export runs/materializations. Both sensors are running with error-free ticks and healthy daemons; all three ECB schedules remain stopped. The successful chain and replay behavior are covered using actual Dagster run-event contexts. Lint, formatting, dependency consistency, new documentation links and credential canary checks passed. Two pre-existing README links remain broken; browser rendering and Windows CI were not verified locally.
 
 ## Next up
 
-1. Validate Power BI gateway refresh
-   Verify gateway access and Gold readiness, pin a complete report export
-   version, and validate a Power BI refresh before unattended scheduling.
-2. Review remaining freshness and FOMC calendar warnings
-   Inspect stale PCEPI/PCEPILFE observations and the configured 2027-12-08 FOMC
-   date absent from the fetched Fed page. Chronological ECB recovery is merged.
-3. Require the checkpoint CI check through repository administration
-   The merge-policy requirement remains an administrator action. A login/reboot
-   supervisor and production hosting remain separate from this local deployment.
+1. Resolve backend dataset readiness failures
+   Repair stale benchmark/research groups, factor coverage ending in 2023 and
+   empty staleness metadata. Rerun readiness before accepted publication; do not
+   relax thresholds to conceal failed checks. Review/merge Spec 020 delivery.
+2. Review remaining provider/calendar warnings and merge policy
+   Preserve PCEPI/PCEPILFE and FOMC calendar follow-ups and the administrator's
+   checkpoint merge-policy requirement.
+3. Validate Power BI integration when access becomes available
+   Gateway and visual authoring remain deferred. Standalone backend validation
+   and diagnostic exports are available without Power BI.
 
 ## Generated context
 
 <!-- handoff-context:start -->
 {
   "changed_paths": [
-    ".gitignore",
+    ".github/workflows/ci.yml",
     "README.md",
+    "docs/deployment/dagster_runbook.md",
     "docs/handoff.md",
+    "docs/powerbi/README.md",
+    "docs/powerbi/backend-validation.md",
     "docs/powerbi/report-exports.md",
-    "resources/powerbi-exports.env.example",
-    "tasks/powerbi_report_exports.md",
+    "resources/dagster/jobs/powerbi_readiness_job.yaml",
+    "specs/spec020/README.md",
+    "src/fred_pipeline/job_runtime.py",
+    "src/fred_pipeline/orchestration/config.py",
+    "src/fred_pipeline/orchestration/definitions.py",
+    "src/fred_pipeline/orchestration/powerbi_automation.py",
+    "src/fred_pipeline/powerbi_readiness.py",
+    "src/fred_pipeline/powerbi_reports.py",
+    "tasks/powerbi_backend_readiness.md",
+    "tests/test_powerbi_automation.py",
+    "tests/test_powerbi_readiness.py",
+    "tests/test_powerbi_readiness_postgres.py",
+    "tests/test_powerbi_report_exports.py",
     "worker.env.example"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "76fad2984d4e87411714d2adc1248f4bff6611e0",
-  "project_digest": "d3935a5402b8a2cc24efe68ee9b331d8b7ec51ed97d7b6a64f04047b9d48249b",
+  "prior_head": "ee918f4aaffbdb71083b471bc9a0b9973454fdd5",
+  "project_digest": "bb9f43a56179359716ea3e59998f6f0acaf834768481942b2e82e05d045f6246",
   "recent_commits": [
+    "ee918f4aaffbdb71083b471bc9a0b9973454fdd5 feat: gate report publication and write diagnostic validation summaries",
+    "45683869fe6ef3f6da2b23d839f20b3f051c2658 feat: audit report schema keys counts and freshness",
+    "c3d499f1d016355e649f9920929f96bb3915d91d chore: move worker environment and example to project root (#114)",
     "76fad2984d4e87411714d2adc1248f4bff6611e0 Configure persistent Power BI destinations and dedicated read-only workers (#113)",
-    "fc72e2dffc6d5d555c2c5b387c88fd894d9110ef feat: export each Power BI report to configurable destinations (#112)",
-    "a748624ff21d02b8039c59f0ce35ae76c53a0021 fix: recover ECB releases in order and separate routine macro jobs (#111)",
-    "1779c093e8396071eff2cd95fdbfb7f226fe0697 feat: enforce canonical handoff checkpoints in Git and filesystem workflows (#110)",
-    "52e6b1a6070492c4d3e200c75e88e78b7f6892a6 fix: keep local Gold usable when Polars cannot load (#109)"
+    "fc72e2dffc6d5d555c2c5b387c88fd894d9110ef feat: export each Power BI report to configurable destinations (#112)"
   ],
-  "reviewed_digest": "7a5a703bfaffc415a9d05defe133e8ba78c78ae984e94ae0d00681dcb5fd023c",
+  "reviewed_digest": "8c545a0a8633c3dedbf7f72d1627f0e5f9184358de1604bdfd294cc73a96701b",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-18T06:23:41Z | spec020-automated-backend-complete
+
+Work performed: Completed Spec 020 backend readiness, same-snapshot checked exports, standalone HTML/JSON summaries and verified Gold-to-readiness-to-ten-export Dagster automation; enabled both sensors in the local deployment.
+Stopping point: All four backend requirements are implemented on feature/powerbi-backend-readiness. All ten diagnostic exports completed as powerbi_export_ro; six data-readiness failures intentionally block normal publication. The README and runbooks explain configuration, execution and recovery without Power BI.
+Highest priority: Resolve backend dataset readiness failures
+Next pickup: Review and merge the backend readiness branch, then repair stale benchmark/research coverage, factors ending in December 2023 and empty SeriesStaleness metadata; rerun readiness before accepted exports. Preserve policy thresholds and existing stopped ECB schedules.
+Verification: Final full suite: 2,207 passed, 20 optional skips and 18 existing backfill deprecation warnings; 87 focused backend checks passed. All ten real read-only diagnostic exports produced 48 typed files and 47,906,137 rows, with matching footer/manifest/validation counts and preserved accepted pointers. Live queued readiness run 28fe833e-ea86-4703-8b54-45d8816e5ed9 failed honestly with zero export runs/materializations. Both sensors are running with error-free ticks and healthy daemons; all three ECB schedules remain stopped. The successful chain and replay behavior are covered using actual Dagster run-event contexts. Lint, formatting, dependency consistency, new documentation links and credential canary checks passed. Two pre-existing README links remain broken; browser rendering and Windows CI were not verified locally.
+
+### Checkpoint 2026-11-18T05:55:59Z | spec020-checked-delivery
+
+Work performed: Implemented same-snapshot checked exports, diagnostic isolation, atomic escaped HTML/JSON summaries and an all-report CLI; ran every report export using the dedicated read-only identity.
+Stopping point: All ten diagnostic exports completed: 48 typed Parquet files and 47,906,137 rows, with matching manifest, footer and validation counts. Six reports remain unready; diagnostic artifacts did not advance accepted pointers. Dagster automation is the remaining implementation/rollout slice.
+Highest priority: Complete backend readiness and automated exports
+Next pickup: Finish and activate the verified source-fingerprint-aware Gold-to-readiness-to-export sensors, run an actual readiness worker to prove the failure gate, document the backend workflow and run the full regression suite.
+Verification: 29 focused delivery/core tests passed; the broader worktree backend suite reached 111 passing checks including disposable PostgreSQL SQL edge cases and Dagster run-context tests. Real diagnostic suite 20261118T051216Z-9a9f770a86d146aebaea04adb5fac1a8 contains 48 typed files, 47,906,137 rows and 746.6 MiB, with powerbi_export_ro identity on all ten exports. Artifact schemas, counts and diagnostic isolation passed. Browser rendering could not be inspected because no browser is available; HTML content and escaping are tested.
+
+### Checkpoint 2026-11-18T05:07:54Z | spec020-readiness-foundation
+
+Work performed: Created feature/powerbi-backend-readiness from latest main; specified Spec 020, implemented configurable read-only report contracts and SQL audits for schema, counts, normalized keys and freshness, and recorded the first live findings.
+Stopping point: Readiness foundation is tested against all 22 shared inputs. Checked exports, readable summaries and Gold-to-export Dagster automation are the remaining authorized slices.
+Highest priority: Complete backend readiness and automated exports
+Next pickup: Implement validation inside extraction transactions, labelled diagnostic exports without accepted-pointer updates, HTML/JSON summaries, and deterministic Gold-to-readiness-to-export sensors; then run all ten exports using the dedicated identity.
+Verification: 11 focused readiness tests passed. The live read-only audit completed for all 22 inputs with no duplicate or null business keys: six reports failed readiness, two warned and two passed. Failures identify stale benchmark/research groups, factors ending in 2023 and empty staleness metadata. Power BI access is unavailable and is not a prerequisite for the backend work.
 
 ### Checkpoint 2026-11-18T04:45:59Z | repository-root-worker-environment
 

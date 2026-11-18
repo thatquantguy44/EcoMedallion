@@ -6,6 +6,7 @@ options select a workload, never a shell command or an arbitrary config path.
 
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from dataclasses import replace
 import os
 from pathlib import Path
 import sqlite3
@@ -87,48 +88,67 @@ class ReadOnlyWarehouse:
 
 
 class JobRuntime:
-    def powerbi_export(self, options, report_id):
-        from fred_pipeline.powerbi_reports import (
-            PublicationError,
-            load_settings,
-            run_report,
+    def powerbi_readiness(self, options):
+        from fred_pipeline.powerbi_delivery import run_suite, summary_root
+
+        result = run_suite(
+            suite_id=options.validation_run_id,
+            source_gold_run_id=options.source_gold_run_id,
+            expected_fingerprint=options.source_fingerprint,
         )
+        fingerprints = {
+            r["identity"].get("fingerprint")
+            for r in result["reports"].values()
+            if r.get("identity")
+        }
+        details = {
+            "ready": result["ready"],
+            "suite_id": result["suite_id"],
+            "source_gold_run_id": options.source_gold_run_id,
+            "warehouse_fingerprint": next(iter(fingerprints))
+            if len(fingerprints) == 1
+            else None,
+            "ready_reports": [r for r, v in result["reports"].items() if v["ready"]],
+            "summary_directory": str(summary_root(result["suite_id"])),
+        }
+        return JobReport(
+            "success" if result["ready"] else "failure",
+            details,
+            ("powerbi", "readiness"),
+        )
+
+    def powerbi_export(self, options, report_id):
+        from fred_pipeline.powerbi_delivery import checked_export
+        from fred_pipeline.powerbi_reports import load_settings
 
         settings = load_settings(
             report_id,
             destination_ids=options.destination_ids or None,
             batch_size=options.batch_size,
         )
-        try:
-            details = run_report(
-                report_id,
-                settings.output_dirs,
-                settings.batch_size,
-                settings.dsn_env,
-            )
-        except PublicationError as exc:
-            return JobReport(
-                "failure",
-                {
-                    "report_id": report_id,
-                    "run_id": exc.run_id,
-                    "destinations": exc.states,
-                    "failure_phase": exc.phase,
-                    "error_type": exc.error_type,
-                },
-                ("powerbi", report_id),
-            )
+        result = checked_export(
+            report_id,
+            settings=settings,
+            suite_id=options.validation_run_id,
+            source_gold_run_id=options.source_gold_run_id,
+            expected_fingerprint=options.source_fingerprint,
+        )
+        success = result["status"] == "published"
         return JobReport(
-            "success",
-            details,
+            "success" if success else "failure",
+            result,
             ("powerbi", report_id),
             (
                 {
                     "report_id": report_id,
-                    "export_run_id": details["run_id"],
-                    "destinations": details["destinations"],
+                    "export_run_id": result["run_id"],
+                    "source_gold_run_id": options.source_gold_run_id or "manual",
+                    "validation_run_id": result["suite_id"],
+                    "destinations": result["destinations"],
                 },
-            ),
+            )
+            if success
+            else (),
         )
 
     @staticmethod
@@ -219,6 +239,7 @@ class JobRuntime:
             raise ValueError("Selected sources require protected credentials")
         if options.environment == "prod" and options.dry_run:
             raise ValueError("Production job requires durable writes")
+        backend = None
         pipeline = FredPipeline(config, persist_audit=not options.dry_run)
         pipeline._defer_run_alerts = True
         with ExitStack() as stack:
@@ -230,7 +251,7 @@ class JobRuntime:
                 warehouse_available=not options.dry_run,
             ):
                 if not options.dry_run:
-                    _, pipeline.warehouse, _ = stack.enter_context(
+                    _, pipeline.warehouse, backend = stack.enter_context(
                         self.warehouse(options, config=config)
                     )
                 try:
@@ -248,7 +269,22 @@ class JobRuntime:
                 finally:
                     if pipeline._last_run is not None:
                         pipeline.finish_run_reporting(pipeline._last_run)
-                return pipeline_report(pipeline, run, durable=not options.dry_run)
+                report = pipeline_report(pipeline, run, durable=not options.dry_run)
+                fingerprint = None
+                if backend == "postgres":
+                    from fred_pipeline.powerbi_readiness import postgres_fingerprint
+
+                    fingerprint = postgres_fingerprint(pipeline.warehouse._pg_conn)
+                return replace(
+                    report,
+                    details={
+                        **report.details,
+                        "backend": backend,
+                        "gold_ready": not options.dry_run
+                        and report.details["stages"].get("gold") == "succeeded",
+                        "warehouse_fingerprint": fingerprint,
+                    },
+                )
 
     @contextmanager
     def http_session(self, config, url, *, headers=None):
@@ -317,12 +353,19 @@ class JobRuntime:
             if backend in {"local", "postgres"}:
                 kwargs["full"] = options.full
             result = warehouse.build_gold(**kwargs)
+            fingerprint = None
+            if backend == "postgres":
+                from fred_pipeline.powerbi_readiness import postgres_fingerprint
+
+                fingerprint = postgres_fingerprint(warehouse._pg_conn)
         succeeded = gold_result_succeeded(result)
         details = {
             "backend": backend,
             "tables_built": len(result),
             "tables_failed": sum(value != "ok" for value in result.values()),
             "source_extraction": False,
+            "gold_ready": succeeded,
+            "warehouse_fingerprint": fingerprint,
         }
         return JobReport(
             "success" if succeeded else "failure",

@@ -31,8 +31,10 @@ from fred_pipeline.orchestration.config import (
     MetadataReconciliationConfig,
     FOMCRefreshConfig,
     PowerBIExportConfig,
+    PowerBIReadinessConfig,
 )
 
+from fred_pipeline.orchestration.powerbi_automation import build_sensors
 from fred_pipeline.powerbi_reports import REPORTS, job_name
 
 
@@ -104,6 +106,16 @@ JOB_SPECS = (
 )
 
 
+JOB_SPECS += (
+    JobSpec(
+        "powerbi_readiness_job",
+        PowerBIReadinessConfig,
+        "powerbi_readiness",
+        "Validate all ten report datasets before automatic publication.",
+        "powerbi_export",
+    ),
+)
+
 JOB_SPECS += tuple(
     JobSpec(
         job_name(report_id),
@@ -131,6 +143,23 @@ def build_job(spec: JobSpec):
     def execute(context):
         try:
             config = spec.config(**context.op_config)
+            if (
+                hasattr(config, "validation_run_id")
+                and config.validation_run_id is None
+            ):
+                config = config.model_copy(update={"validation_run_id": context.run_id})
+            if getattr(config, "source_gold_run_id", None):
+                from fred_pipeline.orchestration.powerbi_automation import gold_evidence
+
+                evidence = gold_evidence(
+                    context.instance,
+                    context.instance.get_run_by_id(config.source_gold_run_id),
+                )
+                if (
+                    not evidence
+                    or evidence["warehouse_fingerprint"] != config.source_fingerprint
+                ):
+                    raise ValueError("Source Gold evidence is missing or mismatched")
             handler = getattr(context.resources.runtime, spec.handler)
             report = (
                 handler(config, spec.report_id) if spec.report_id else handler(config)
@@ -195,4 +224,8 @@ ecb_schedules = [
     )
     for hour, minute in ((17, 45), (18, 25), (21, 20))
 ]
-defs = Definitions(jobs=list(JOBS.values()), schedules=ecb_schedules)
+
+powerbi_sensors = build_sensors(JOBS)
+defs = Definitions(
+    jobs=list(JOBS.values()), schedules=ecb_schedules, sensors=powerbi_sensors
+)

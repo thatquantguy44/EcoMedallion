@@ -86,7 +86,7 @@ jobs:
         run: |
           .\.venv\Scripts\python.exe -c 'import polars, psycopg, pyarrow, dagster; print("native imports loaded")'
           .\.venv\Scripts\python.exe -c 'from fred_pipeline.io.local_store import _gold_feature_impls; assert _gold_feature_impls()[0] == "polars"'
-          .\.venv\Scripts\python.exe -m pytest -q tests/test_powerbi_parquet_export.py tests/test_powerbi_report_exports.py
+          .\.venv\Scripts\python.exe -m pytest -q tests/test_powerbi_parquet_export.py tests/test_powerbi_report_exports.py tests/test_powerbi_readiness.py tests/test_powerbi_delivery.py tests/test_powerbi_automation.py
 
   spark-integration:
     name: Spark + Delta integration
@@ -141,6 +141,8 @@ jobs:
           tests/test_dagster_postgres.py tests/test_ecb_writer_lock.py
           tests/test_ecb_writer_boundaries.py tests/test_ecb_health.py
           tests/test_powerbi_parquet_export.py tests/test_powerbi_report_exports.py
+          tests/test_powerbi_readiness.py tests/test_powerbi_delivery.py
+          tests/test_powerbi_automation.py
 
   postgres-integration:
     name: PostgreSQL integration
@@ -170,4 +172,4 @@ jobs:
         run: >-
           pytest -q tests/test_postgres_warehouse.py
           tests/test_postgres_benchmark.py tests/test_terminal_benchmark.py
-          tests/test_gold_dependencies.py
+          tests/test_gold_dependencies.py tests/test_powerbi_readiness_postgres.py
