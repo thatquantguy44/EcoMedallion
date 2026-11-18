@@ -75,3 +75,20 @@ class MetadataReconciliationConfig(WarehouseJobConfig):
 class FOMCRefreshConfig(EnvironmentConfig):
     refresh: bool = True
     timeout_seconds: int = Field(default=15, ge=1, le=120)
+
+
+class PowerBIExportConfig(Config):
+    # Empty selection uses the report's server-side configured destinations.
+    destination_ids: list[str] = Field(default_factory=list)
+    batch_size: int | None = Field(default=None, ge=1)
+
+    @field_validator("destination_ids")
+    @classmethod
+    def valid_destination_ids(cls, values):
+        import re
+
+        if len(set(values)) != len(values) or any(
+            not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", value) for value in values
+        ):
+            raise ValueError("Destination IDs must be unique simple names")
+        return values

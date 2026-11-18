@@ -30,7 +30,10 @@ from fred_pipeline.orchestration.config import (
     GoldRebuildConfig,
     MetadataReconciliationConfig,
     FOMCRefreshConfig,
+    PowerBIExportConfig,
 )
+
+from fred_pipeline.powerbi_reports import REPORTS, job_name
 
 
 @resource
@@ -47,6 +50,7 @@ class JobSpec:
     handler: str
     description: str
     pool: str | None = None
+    report_id: str | None = None
 
 
 JOB_SPECS = (
@@ -100,9 +104,22 @@ JOB_SPECS = (
 )
 
 
+JOB_SPECS += tuple(
+    JobSpec(
+        job_name(report_id),
+        PowerBIExportConfig,
+        "powerbi_export",
+        f"Export typed Parquet for {report_id} to every configured destination.",
+        "powerbi_export",
+        report_id,
+    )
+    for report_id in REPORTS
+)
+
+
 def build_job(spec: JobSpec):
     schema = spec.config.to_config_schema()
-    op_name = spec.handler
+    op_name = spec.name.removesuffix("_job") if spec.report_id else spec.handler
 
     @op(
         name=op_name,
@@ -114,7 +131,10 @@ def build_job(spec: JobSpec):
     def execute(context):
         try:
             config = spec.config(**context.op_config)
-            report = getattr(context.resources.runtime, spec.handler)(config)
+            handler = getattr(context.resources.runtime, spec.handler)
+            report = (
+                handler(config, spec.report_id) if spec.report_id else handler(config)
+            )
         except Exception:
             # Provider exceptions can contain DSNs, tokens or signed URLs.
             raise Failure(

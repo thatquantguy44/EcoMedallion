@@ -2,6 +2,10 @@
 
 These guides specify a **market context suite** for stock loan, securities finance, prime brokerage, and lending desks. EcoMedallion supplies macro, funding, rate, credit, equity, ETF holdings, and data health series, with source-specific licensing conditions. It does **not** supply security level lendable inventory, loans, borrow fees, recalls, fails, counterparty exposure, utilization, or short interest. Those desk KPIs require separately governed internal or licensed data; do not infer them from SOFR, trading volume, or credit spreads.
 
+See [per-report export jobs](report-exports.md) for ten scripts and matching
+Dagster jobs, configurable fan-out to any number of destinations, and recovery.
+The original full-model snapshot exporter remains available.
+
 ## Build order
 
 1. [Source and schema map](source-and-schema.md): select actual Gold objects and check their grain, units, and coverage.

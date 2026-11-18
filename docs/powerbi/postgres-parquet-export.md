@@ -2,6 +2,10 @@
 
 The [export script](../../scripts/export_powerbi_parquet.py) reads the PostgreSQL warehouse and writes the twenty-four typed Parquet tables specified in [source and schema](source-and-schema.md). Each [report guide](report-layouts.md) lists the exact PostgreSQL projection for the files it imports. The script is the ingestion path for these Securities Finance Power BI reports. It does not export proposed internal stock loan data.
 
+For report-specific table subsets, multiple output directories, and ten matching
+Dagster jobs, use [per-report exports](report-exports.md). This page describes the
+compatible single-destination full-model exporter and shared Power Query setup.
+
 ## 1. Install and configure
 
 ```bash

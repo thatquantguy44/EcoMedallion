@@ -56,6 +56,17 @@ Dagster execution opens an already initialized PostgreSQL schema without DDL;
 provision it using the existing warehouse setup before polling. Local SQLite
 remains a development option and retains its existing locking semantics.
 
+## Per-report Power BI jobs
+
+Ten additional `powerbi_*_export_job` definitions export report-specific Parquet
+to one or more configured destinations. Follow the [export runbook](../powerbi/report-exports.md)
+for setup, the complete job catalog, configuration and failure recovery. Install
+the `powerbi-export` extra in the worker and reload the code location. Jobs use
+the separate `powerbi_export` pool with the instance default limit of one.
+Run them after verified Gold completion, before pinning and refreshing Power BI;
+no schedule or automatic dependency is enabled. Server-side
+`FRED_POWERBI_EXPORT_CONFIG` chooses the export configuration.
+
 ## Jobs and launch files
 
 Each YAML is the job's **flat launch configuration**: select the job in Launchpad

@@ -1,5 +1,7 @@
 # Implementation Plan: Spec 013 Dagster Orchestration
 
+Spec 019 report exports: see [ordered implementation checklist](powerbi_report_exports.md).
+
 Current project ordering is maintained in [the canonical handoff](../docs/handoff.md).
 This plan retains workstream requirements and historical evidence; its older
 pickup instructions defer to the master's current state and newest checkpoint.
