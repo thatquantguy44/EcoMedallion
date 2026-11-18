@@ -7,11 +7,11 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Provisioned and verified a dedicated least-privilege Power BI PostgreSQL identity, isolated its DSN in protected local export settings, started persistent Dagster development services with the new environment, and documented credential bootstrap and worker activation.
-Stopping point: Dagster is serving on localhost:3000 with 17 jobs and healthy daemons. A queued funding/liquidity worker published successfully as powerbi_export_ro to the selected persistent primary; all ECB schedules remain stopped.
+Work performed: Relocated the protected worker environment to repository-root worker.env beside .env, added root worker.env.example with portable placeholders, explicitly ignored the real file, and updated setup/source instructions.
+Stopping point: The real file moved with byte-identical contents and mode 0600; the prior data-directory worker file is absent. All ten report settings resolve from the root worker environment.
 Highest priority: Validate Power BI gateway refresh
-Next pickup: Validate gateway access to the primary and pin the report to a complete published version after Gold readiness checks, then refresh Power BI. Install a login/reboot supervisor only when unattended local hosting is desired.
-Verification: 54 focused checks passed. The role reads all 22 report projections plus the FEDWIRE filter and has zero persistent write/create grants; DML, DDL and role escalation were rejected with the session read-only default disabled. Final bootstrap SQL passed a rolled-back probe transaction. Actual queued worker d2a2db05-ecfc-4f77-b13b-4f874ec33d63 succeeded with one materialization and PostgreSQL-observed powerbi_export_ro identity; manifest checksums, six daemon heartbeats and stopped schedule states passed. Earlier full-suite evidence is carried forward, not rerun for this operational/configuration slice.
+Next pickup: Use the repository-root worker.env for future launches, keep duplicated development .env settings synchronized, and validate gateway access, Gold readiness and a pinned complete snapshot before Power BI refresh.
+Verification: Fresh relocation checks passed for content preservation, permissions, shell syntax, required example keys, Git exclusion/example trackability, .env alignment and all ten report configurations. Runtime code and database grants are unchanged; earlier focused tests and successful queued-worker evidence are carried forward. The gateway-refresh priority is reaffirmed after this configuration-location cleanup.
 
 ## Next up
 
@@ -30,30 +30,39 @@ Verification: 54 focused checks passed. The role reads all 22 report projections
 <!-- handoff-context:start -->
 {
   "changed_paths": [
+    ".gitignore",
     "README.md",
     "docs/handoff.md",
     "docs/powerbi/report-exports.md",
-    "resources/powerbi-export-readonly.sql",
     "resources/powerbi-exports.env.example",
-    "tasks/powerbi_report_exports.md"
+    "tasks/powerbi_report_exports.md",
+    "worker.env.example"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "5d9bf98586e3e7301de9eb91deb4cf265efe619c",
-  "project_digest": "fc0c379459ddf8c51faa7de60676fcd7452a3a69e32b83647a1adcc3b3f640ba",
+  "prior_head": "76fad2984d4e87411714d2adc1248f4bff6611e0",
+  "project_digest": "d3935a5402b8a2cc24efe68ee9b331d8b7ec51ed97d7b6a64f04047b9d48249b",
   "recent_commits": [
-    "5d9bf98586e3e7301de9eb91deb4cf265efe619c docs: configure persistent Power BI worker destinations",
+    "76fad2984d4e87411714d2adc1248f4bff6611e0 Configure persistent Power BI destinations and dedicated read-only workers (#113)",
     "fc72e2dffc6d5d555c2c5b387c88fd894d9110ef feat: export each Power BI report to configurable destinations (#112)",
     "a748624ff21d02b8039c59f0ce35ae76c53a0021 fix: recover ECB releases in order and separate routine macro jobs (#111)",
     "1779c093e8396071eff2cd95fdbfb7f226fe0697 feat: enforce canonical handoff checkpoints in Git and filesystem workflows (#110)",
     "52e6b1a6070492c4d3e200c75e88e78b7f6892a6 fix: keep local Gold usable when Polars cannot load (#109)"
   ],
-  "reviewed_digest": "01fc0f379d8ddd74a8b84297ccfaa61042921dfeaff586c16edf688070a39b98",
+  "reviewed_digest": "7a5a703bfaffc415a9d05defe133e8ba78c78ae984e94ae0d00681dcb5fd023c",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-18T04:45:59Z | repository-root-worker-environment
+
+Work performed: Relocated the protected worker environment to repository-root worker.env beside .env, added root worker.env.example with portable placeholders, explicitly ignored the real file, and updated setup/source instructions.
+Stopping point: The real file moved with byte-identical contents and mode 0600; the prior data-directory worker file is absent. All ten report settings resolve from the root worker environment.
+Highest priority: Validate Power BI gateway refresh
+Next pickup: Use the repository-root worker.env for future launches, keep duplicated development .env settings synchronized, and validate gateway access, Gold readiness and a pinned complete snapshot before Power BI refresh.
+Verification: Fresh relocation checks passed for content preservation, permissions, shell syntax, required example keys, Git exclusion/example trackability, .env alignment and all ten report configurations. Runtime code and database grants are unchanged; earlier focused tests and successful queued-worker evidence are carried forward. The gateway-refresh priority is reaffirmed after this configuration-location cleanup.
 
 ### Checkpoint 2026-11-18T04:35:39Z | powerbi-readonly-worker-activation
 

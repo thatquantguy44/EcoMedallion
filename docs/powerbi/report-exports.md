@@ -68,24 +68,32 @@ name, never a literal DSN. All options are available through each script's
 
 ## Persist paths for the worker
 
-Copy [the environment example](../../resources/powerbi-exports.env.example) to
-an ignored local file, then edit its absolute paths:
+Copy [worker.env.example](../../worker.env.example) to the repository-root
+`worker.env`, then edit its absolute paths and read-only connection. For the
+dedicated profile used by the example, follow the [identity setup](#dedicated-read-only-export-identity)
+to create the local YAML profile and database login before the first export:
 
 ```bash
-mkdir -p data/powerbi_exports
-cp resources/powerbi-exports.env.example data/powerbi_exports/worker.env
-chmod 600 data/powerbi_exports/worker.env
+cp -n worker.env.example worker.env
+chmod 600 worker.env
 # Edit worker.env before loading it. Run from the repository root.
 set -a
-. ./data/powerbi_exports/worker.env
+. ./worker.env
 set +a
 python scripts/powerbi_exports/export_funding_liquidity.py
 ```
 
-`data/` is Git-ignored. On a development checkout, a persistent primary can be
+`worker.env` lives beside `.env` in the repository root and is Git-ignored;
+`worker.env.example` is the tracked template. Keep `worker.env` mode 0600.
+Output snapshots remain under the ignored `data/` directory.
+On a development checkout, a persistent primary can be
 `<absolute-project-directory>/data/powerbi_exports/primary`. Use an independent
 mounted directory for a backup destination; two folders on the same disk do
 not provide storage redundancy. The mirror is optional until explicitly selected.
+
+Plain Python scripts and shell launchers read the values only after you source
+`worker.env` as shown above; the filename is not loaded automatically.
+Keep any duplicated worker settings in the development `.env` synchronized.
 
 Load this environment in the service/launcher that starts Dagster workers as
 well as the CLI. Setting variables in one terminal does not change already
@@ -157,7 +165,7 @@ Then restart the local deployment from the configured environment:
 
 ```bash
 set -a
-. ./data/powerbi_exports/worker.env
+. ./worker.env
 set +a
 # Stop the matching existing deployment through its supervisor first.
 python -m dagster dev -m fred_pipeline.orchestration.definitions -a defs \
