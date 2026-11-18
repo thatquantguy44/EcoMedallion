@@ -412,6 +412,7 @@ def main(report_id: str) -> int:
     )
     parser.add_argument("--batch-size", type=int)
     parser.add_argument("--dsn-env")
+    parser.add_argument("--diagnostic", action="store_true")
     args = parser.parse_args()
     try:
         settings = load_settings(
@@ -422,8 +423,10 @@ def main(report_id: str) -> int:
             batch_size=args.batch_size,
             dsn_env=args.dsn_env,
         )
-        result = run_report(
-            report_id, settings.output_dirs, settings.batch_size, settings.dsn_env
+        from fred_pipeline.powerbi_delivery import checked_export
+
+        result = checked_export(
+            report_id, settings=settings, diagnostic=args.diagnostic
         )
     except yaml.YAMLError:
         print("Power BI export failed: invalid YAML configuration", file=sys.stderr)
@@ -432,4 +435,4 @@ def main(report_id: str) -> int:
         print(f"Power BI export failed: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(result, indent=2))
-    return 0
+    return 2 if args.diagnostic else (0 if result["status"] == "published" else 1)

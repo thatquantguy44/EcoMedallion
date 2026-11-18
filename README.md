@@ -65,6 +65,25 @@ Use a [dedicated read-only identity](docs/powerbi/report-exports.md#dedicated-re
 for the export profile so ingestion retains its own credentials.
 See [setup, all ten jobs, examples and recovery](docs/powerbi/report-exports.md).
 
+## Validate report data without Power BI
+
+Use [backend validation and automation](docs/powerbi/backend-validation.md) to
+check all ten report inputs and inspect a standalone HTML/JSON summary:
+
+```bash
+set -a
+. ./worker.env
+set +a
+python scripts/powerbi_exports/validate_reports.py
+```
+
+`--export-all` publishes only after the full suite passes. Explicit
+`--export-all --diagnostic` attempts every report in isolated diagnostic folders
+and exits 2, preserving accepted latest pointers. The Dagster chain is
+**successful PostgreSQL Gold → readiness → ten checked export jobs**; its two
+sensors require explicit deployment activation. Data failures remain visible
+and block normal publication. Power BI authoring/gateway work is deferred.
+
 ## What it does
 
 ```

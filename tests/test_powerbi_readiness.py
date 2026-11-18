@@ -147,3 +147,39 @@ def test_calendar_range_does_not_hide_missing_as_of_row():
     s = stats()
     s.update(min_date="1900-01-01", max_date="2030-01-01", as_of_rows=0)
     assert not ready.evaluate_table("DimDate", s, {"min_rows": 1}, AS_OF)["ready"]
+
+
+def test_role_with_schema_creation_is_not_a_readonly_export_identity():
+    from types import SimpleNamespace
+
+    class Cursor:
+        def __init__(self, row):
+            self.row = row
+
+        def fetchone(self):
+            return self.row
+
+    def execute(query):
+        if "FROM pg_roles" in query:
+            return Cursor(
+                {
+                    "role": "reader",
+                    "read_only": "on",
+                    "rolsuper": False,
+                    "rolcreatedb": False,
+                    "rolcreaterole": False,
+                    "rolreplication": False,
+                    "rolbypassrls": False,
+                }
+            )
+        if "FROM pg_namespace" in query:
+            return Cursor({"n": 1})
+        if "FROM pg_class" in query:
+            return Cursor({"n": 0})
+        return Cursor({"db": "macro", "address": "127.0.0.1", "port": 5432})
+
+    c = SimpleNamespace(
+        execute=execute, info=SimpleNamespace(host="localhost", port=5432)
+    )
+    with pytest.raises(ready.ReadOnlyIdentityError):
+        ready.check_identity(c)

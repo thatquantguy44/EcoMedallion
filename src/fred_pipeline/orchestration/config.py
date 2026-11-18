@@ -3,7 +3,7 @@
 from typing import Literal
 
 from dagster import Config
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 
 class EnvironmentConfig(Config):
@@ -77,7 +77,37 @@ class FOMCRefreshConfig(EnvironmentConfig):
     timeout_seconds: int = Field(default=15, ge=1, le=120)
 
 
-class PowerBIExportConfig(Config):
+class PowerBIReadinessConfig(Config):
+    source_gold_run_id: str | None = None
+    source_fingerprint: str | None = None
+    validation_run_id: str | None = None
+
+    @model_validator(mode="after")
+    def paired_source_evidence(self):
+        if bool(self.source_gold_run_id) != bool(self.source_fingerprint):
+            raise ValueError(
+                "Gold run ID and source fingerprint must be supplied together"
+            )
+        return self
+
+    @field_validator("source_gold_run_id", "validation_run_id")
+    @classmethod
+    def safe_run_ids(cls, value):
+        from fred_pipeline.powerbi_delivery import safe_id
+
+        return safe_id(value) if value is not None else None
+
+    @field_validator("source_fingerprint")
+    @classmethod
+    def safe_fingerprint(cls, value):
+        import re
+
+        if value is not None and not re.fullmatch(r"[a-f0-9]{64}", value):
+            raise ValueError("Invalid database fingerprint")
+        return value
+
+
+class PowerBIExportConfig(PowerBIReadinessConfig):
     # Empty selection uses the report's server-side configured destinations.
     destination_ids: list[str] = Field(default_factory=list)
     batch_size: int | None = Field(default=None, ge=1)

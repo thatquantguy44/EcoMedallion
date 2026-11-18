@@ -7,6 +7,10 @@ internal loan-book data is outside these exports. The
 [implementation contract](../../specs/spec019/README.md) describes failure and
 publication behavior.
 
+Report scripts and Dagster report jobs now enforce
+[backend readiness checks](backend-validation.md). Use explicit diagnostic mode
+to investigate unready data without advancing accepted pointers.
+
 ## Configure destinations
 
 Install into the worker environment and run from the repository root:
@@ -218,8 +222,9 @@ batch_size: 50000
 Omit fields to use server-side settings; `destination_ids: []` also selects the
 report defaults. Jobs share the `powerbi_export` pool (one at a time with the
 example Dagster instance). Per-report filesystem locks also exclude concurrent
-CLI and Dagster exports to overlapping selected destinations. Job registration
-adds no schedules, sensors or automatic Power BI Service refresh.
+CLI and Dagster exports to overlapping selected destinations. The backend
+readiness slice adds two explicitly activated Gold/readiness sensors;
+it does not trigger Power BI Service refresh.
 
 ## Run order and consume the output
 
@@ -235,10 +240,10 @@ adds no schedules, sensors or automatic Power BI Service refresh.
 4. Refresh Power BI, validate the report, and keep older snapshots until a newer
    refresh succeeds. Remove obsolete versions through your retention procedure.
 
-The jobs are independently launched; registering them alone does not enforce a
-Gold-to-export dependency. Configure your scheduler to launch exports only after
-verified Gold completion, or follow the manual sequence above. Do not use a
-fixed-time assumption as proof that Gold finished.
+The [backend sensor chain](backend-validation.md#dagster-chain) enforces verified
+Gold → full-suite readiness → checked exports when activated. Manual report
+launches check that report directly. Registering jobs alone does not activate
+the sensors; a fixed-time assumption is not proof that Gold finished.
 
 For example, each selected destination contains:
 

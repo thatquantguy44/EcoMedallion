@@ -79,8 +79,19 @@ def test_invalid_roots_fail(dirs):
 
 
 def snapshot_factory(calls):
-    def extract(output, report_id, batch_size, dsn_env):
+    def extract(output, report_id, batch_size, dsn_env, **kwargs):
         calls.append(report_id)
+        if "validation_policy" in kwargs:
+            (output / "readiness.json").write_text(
+                json.dumps(
+                    {
+                        "report_id": report_id,
+                        "ready": True,
+                        "status": "pass",
+                        "tables": {},
+                    }
+                )
+            )
         (output / "test.parquet").write_bytes(b"snapshot bytes")
         return {"test": {"file": "test.parquet", "rows": 1, "columns": ["value"]}}
 
@@ -165,8 +176,22 @@ def test_all_dagster_report_jobs_bind_and_publish(tmp_path, monkeypatch):
 
     path = config_file(tmp_path, monkeypatch)
     monkeypatch.setenv("FRED_POWERBI_EXPORT_CONFIG", str(path))
+    from fred_pipeline import powerbi_delivery
+
     calls = []
-    monkeypatch.setattr(reports, "extract_snapshot", snapshot_factory(calls))
+
+    def checked(report_id, **kwargs):
+        calls.append(report_id)
+        return {
+            "report_id": report_id,
+            "status": "published",
+            "ready": True,
+            "run_id": "test-export",
+            "suite_id": kwargs["suite_id"],
+            "destinations": {"0": "published"},
+        }
+
+    monkeypatch.setattr(powerbi_delivery, "checked_export", checked)
     for report_id in reports.REPORTS:
         result = JOBS[reports.job_name(report_id)].execute_in_process(
             resources={"runtime": JobRuntime()}
@@ -188,10 +213,14 @@ def test_dagster_failure_does_not_materialize_or_expose_credentials(
     path = config_file(tmp_path, monkeypatch)
     monkeypatch.setenv("FRED_POWERBI_EXPORT_CONFIG", str(path))
 
-    def failed_extract(*args):
+    from fred_pipeline import powerbi_delivery
+
+    monkeypatch.setenv("FRED_POWERBI_VALIDATION_DIR", str(tmp_path / "validation"))
+
+    def failed_extract(*args, **kwargs):
         raise RuntimeError("postgresql://secret-password@example/db")
 
-    monkeypatch.setattr(reports, "extract_snapshot", failed_extract)
+    monkeypatch.setattr(powerbi_delivery, "run_report", failed_extract)
     result = JOBS[reports.job_name("01-daily-desk-brief")].execute_in_process(
         resources={"runtime": JobRuntime()},
         raise_on_error=False,
@@ -363,6 +392,7 @@ def test_invalid_configuration_is_rejected(tmp_path, monkeypatch, changes):
 
 
 def test_cli_explicit_roots_replace_configured_destinations(tmp_path, monkeypatch):
+    monkeypatch.setenv("FRED_POWERBI_VALIDATION_DIR", str(tmp_path / "validation"))
     path = config_file(tmp_path, monkeypatch)
     monkeypatch.delenv("POWERBI_TEST_A")
     monkeypatch.delenv("POWERBI_TEST_B")

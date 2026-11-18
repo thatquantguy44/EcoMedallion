@@ -320,6 +320,13 @@ def check_identity(connection, expected_fingerprint: str | None = None) -> dict:
     )["n"]
     if writes:
         raise ReadOnlyIdentityError("Export role has write privileges")
+    creates = _row(
+        connection.execute("""SELECT COUNT(*) AS n FROM pg_namespace
+        WHERE nspname NOT LIKE 'pg_%' AND nspname<>'information_schema'
+        AND has_schema_privilege(oid,'CREATE')""")
+    )["n"]
+    if creates:
+        raise ReadOnlyIdentityError("Export role has schema creation privileges")
     fingerprint = postgres_fingerprint(connection)
     if expected_fingerprint and fingerprint != expected_fingerprint:
         raise ReadOnlyIdentityError("Gold and export database fingerprints differ")
@@ -349,6 +356,11 @@ def inspect_table(connection, name: str, options: dict, as_of: date) -> dict:
 
     def normalized(key):
         kind = fields[key]
+        source_type = next(c.type_code for c in description if c.name == key)
+        if kind == "int" and source_type in (700, 701, 1700):
+            # Match Python int(value) in Parquet conversion; PostgreSQL's
+            # direct numeric-to-bigint cast rounds instead of truncating.
+            return sql.SQL("trunc({}::numeric)::bigint").format(sql.Identifier(key))
         typ = "date" if kind == "date" else ("bigint" if kind == "int" else "text")
         return sql.SQL("{}::{}").format(sql.Identifier(key), sql.SQL(typ))
 

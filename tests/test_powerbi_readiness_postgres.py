@@ -63,6 +63,23 @@ def test_fedwire_filter_precedes_counts_and_uniqueness(connection):
     assert result["stats"]["rows"] == 1 and result["stats"]["duplicate_groups"] == 0
 
 
+def test_numeric_keys_match_export_integer_truncation(connection):
+    connection.execute(
+        'CREATE TABLE gold.realized_volatility(ticker text,observation_date date,"window" numeric,realized_vol_pct float8)'
+    )
+    connection.execute(
+        "INSERT INTO gold.realized_volatility VALUES ('SPY','2026-11-17',21.1,10),('SPY','2026-11-17',21.9,11)"
+    )
+    result = inspect_table(
+        connection,
+        "FactEquityVol",
+        {"min_rows": 1, "max_age_days": 7, "future_tolerance_days": 1},
+        date(2026, 11, 18),
+    )
+    assert result["stats"]["duplicate_groups"] == 1
+    assert result["stats"]["duplicate_rows"] == 1
+
+
 def test_json_schema_drift_is_rejected_before_statistics(connection):
     connection.execute(
         'CREATE TABLE gold.realized_volatility(ticker text,observation_date text,"window" int,realized_vol_pct jsonb)'

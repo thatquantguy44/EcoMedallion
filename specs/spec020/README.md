@@ -32,7 +32,8 @@ real all-report run. See [the task checklist](../../tasks/powerbi_backend_readin
   `FRED_POWERBI_READINESS_CONFIG`. Configure row bounds and age limits by alias.
   Defaults: 7–14 days for daily/weekly inputs, 45 days for holdings, 75 days for
   monthly model/research outputs. Audit timestamps use 2 days. Calendar
-  dimensions must cover the as-of date. Historical equity entities may remain
+  dimensions must contain the as-of date exactly once and span it. Historical
+  equity entities may remain
   in valid history: stale entities warn unless `require_all_groups` is enabled;
   the latest dataset date must still pass. Daily configured reference groups
   use strict entity freshness. Warnings remain visible and do not equal failure.
@@ -44,7 +45,8 @@ real all-report run. See [the task checklist](../../tasks/powerbi_backend_readin
   A checked export revalidates within its own extraction transaction, preventing
   a separate preflight from certifying subsequently changed data.
 - Require a non-elevated read-only identity for validation/checked exports.
-  Capture an opaque database/server fingerprint and match automated validation
+  Reject persistent write/schema-create grants. Capture an opaque configured
+  endpoint/server/database fingerprint and match automated validation
   to the actual PostgreSQL Gold source. Ingestion credentials are unchanged.
 
 ## Publication and diagnosis
