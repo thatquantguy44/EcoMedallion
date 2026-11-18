@@ -28,6 +28,13 @@ repos:
 
   - repo: local
     hooks:
+      - id: check-handoff
+        name: Validate staged canonical handoff
+        entry: python scripts/check_handoff.py check
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
       - id: check-doc-staleness
         name: Check for new doc staleness
         entry: python scripts/check_doc_staleness.py

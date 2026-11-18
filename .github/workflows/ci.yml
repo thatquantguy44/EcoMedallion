@@ -6,6 +6,35 @@ on:
   pull_request:
 
 jobs:
+  handoff-checkpoints:
+    name: Handoff checkpoints
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Retain source checkpoint objects for merge and squash validation
+        run: git fetch --no-tags origin '+refs/pull/*/head:refs/remotes/origin/pull/*'
+      - name: Validate every policy-era commit and preserve published history
+        env:
+          HANDOFF_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          python - <<'PY'
+          import os
+          import subprocess
+          base = os.environ.get("HANDOFF_BASE", "")
+          args = ["python", "scripts/check_handoff.py", "validate-history"]
+          if base and set(base) != {"0"}:
+              known = subprocess.run(["git", "cat-file", "-e", base + "^{commit}"])
+              if known.returncode:
+                  subprocess.run(["git", "fetch", "--no-tags", "origin", base], check=True)
+              args += ["--base", base]
+          subprocess.run(args, check=True)
+          PY
+
   unit:
     name: unit tests (py${{ matrix.python-version }})
     runs-on: ubuntu-latest

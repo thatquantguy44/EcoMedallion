@@ -15,6 +15,7 @@ env/
 .coverage
 htmlcov/
 coverage.xml
+.handoff-state/
 
 # Databricks
 .databricks/

@@ -1,5 +1,21 @@
 # Project Agent Guidance
 
+## Canonical project pickup
+
+Start work by reading [the master handoff](docs/handoff.md), including its
+current state and newest checkpoint. It owns project status, stopping point,
+ordered priorities, verification limitations and next pickup. Other plans and
+handoffs defer to that ordering; specifications retain authority over contracts.
+
+Every nonempty project commit requires a complete new master checkpoint.
+Review the human fields, stage the intended snapshot, run
+`python scripts/check_handoff.py refresh-context`, then explicitly restage the
+master before committing. Preserve old entries verbatim. Do not automatically
+stage generated context or invent verification evidence. See the
+[checkpoint workflow](docs/development/handoff_checkpoints.md) for Git hooks,
+filesystem mode, recovery and CI. Local filesystem checkpoints do not satisfy
+Git commit, push or CI checks.
+
 ## Pinned engineering workflow library
 
 The complete agent workflow library is pinned as a Git submodule at

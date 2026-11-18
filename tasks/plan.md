@@ -1,5 +1,9 @@
 # Implementation Plan: Spec 013 Dagster Orchestration
 
+Current project ordering is maintained in [the canonical handoff](../docs/handoff.md).
+This plan retains workstream requirements and historical evidence; its older
+pickup instructions defer to the master's current state and newest checkpoint.
+
 ## Spec 018 core Gold performance
 
 Follow the user-requested [performance spec](../specs/spec018/README.md) and
