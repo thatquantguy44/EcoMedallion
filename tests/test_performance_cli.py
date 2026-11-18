@@ -96,6 +96,7 @@ def test_real_command_persists_complete_report_after_ecb_and_never_sends_mail(
     args = cli.build_parser().parse_args(
         [
             "run",
+            "--ecb-assets",
             "--local",
             "--db-path",
             str(database),

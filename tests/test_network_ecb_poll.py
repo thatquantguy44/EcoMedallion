@@ -64,13 +64,22 @@ def _config(tmp_path, monkeypatch):
 
 
 def _install_fixture_transport(
-    monkeypatch, observations_payload, *, release_override=None, verifier=_verified
+    monkeypatch,
+    observations_payload,
+    *,
+    release_override=None,
+    verifier=_verified,
+    client_override=None,
 ):
     import fred_pipeline.ecb_eligible_assets as ecb
 
     fixture, release_url, _ = _fixture_client()
+    if client_override is not None:
+        fixture = client_override
     payloads = {
-        "https://example/rss/mid.xml": _rss(release_override or release_url),
+        "https://example/rss/mid.xml": fixture.rss
+        if client_override is not None
+        else _rss(release_override or release_url),
         **fixture.releases,
         **fixture.artifacts,
     }
@@ -85,6 +94,30 @@ def _install_fixture_transport(
         sends.append((url, kwargs.get("proxies", {})))
         response = requests.Response()
         response.status_code = 200
+        if url == "https://example/searchReleases":
+            from datetime import datetime
+            from xml.etree import ElementTree as ET
+
+            query = ET.fromstring(request.body)
+            start = datetime.strptime(
+                query.find(".//startPublicationDate").text, "%d/%m/%Y"
+            ).date()
+            end = datetime.strptime(
+                query.find(".//endPublicationDate").text, "%d/%m/%Y"
+            ).date()
+            records = fixture.search_releases(start, end)
+            rows = "".join(
+                "<results><releaseType>EligibleAssetsList</releaseType>"
+                "<releaseTitle>List of eligible marketable assets</releaseTitle>"
+                f"<publicationDate>{datetime.fromisoformat(r.published_at).astimezone(ecb.ECB_ZONE).strftime('%d/%m/%Y %H:%M:%S')}</publicationDate>"
+                f"<linkToPublication>{r.url}</linkToPublication></results>"
+                for r in records
+            )
+            response._content = f"<searchReleasesResponse>{rows}<resultsCount>{len(records)}</resultsCount></searchReleasesResponse>".encode()
+            events.append("search:" + request.method)
+            response.url = request.url
+            response.request = request
+            return response
         response._content = (
             json.dumps(observations_payload).encode()
             if urlsplit(url).hostname == "api.stlouisfed.org"
@@ -108,6 +141,50 @@ def _install_fixture_transport(
         cli, "_send_ecb_assets_health_alert", lambda *_args, **_kwargs: True
     )
     return probes, sends, events
+
+
+def test_catchup_search_uses_same_selected_proxy_as_signed_downloads(
+    tmp_path, monkeypatch, capsys, observations_payload
+):
+    from fred_pipeline.config import PipelineConfig
+    from fred_pipeline.io.local_store import LocalWarehouse
+    from fred_pipeline.ecb_eligible_assets import ECBEligibleAssetsPipeline
+    from tests.test_ecb_catchup import _three_releases
+
+    client, first, second, third, _ = _three_releases()
+    config = _config(tmp_path, monkeypatch)
+    probes, sends, events = _install_fixture_transport(
+        monkeypatch, observations_payload, client_override=client
+    )
+    database = tmp_path / "catchup.db"
+    warehouse = LocalWarehouse(PipelineConfig(), str(database))
+    ECBEligibleAssetsPipeline(
+        warehouse, client=client, signature_verifier=_verified
+    ).ingest_release(first)
+    warehouse.close()
+    assert (
+        cli.main(
+            [
+                "ecb-assets",
+                "poll",
+                "--local",
+                "--db-path",
+                str(database),
+                "--config",
+                str(config),
+            ]
+        )
+        == 0
+    )
+    rows = json.loads(capsys.readouterr().out)
+    assert len(rows) == 2
+    assert all(row["coverage_status"] == "complete" for row in rows)
+    assert events.count("search:POST") == 1
+    assert probes == [("example", "proxy")]
+    assert all(
+        proxies.get("https") == "http://proxy.example:8080" for _, proxies in sends
+    )
+    assert [url for url, _ in sends if url in {second, third}] == [second, third]
 
 
 def test_standalone_poll_selects_once_and_fetches_signed_artifacts(
@@ -236,6 +313,7 @@ def test_main_run_selects_ecb_route_before_metadata_and_reuses_it_for_hook(
     result = cli.main(
         [
             "run",
+            "--ecb-assets",
             "--local",
             "--db-path",
             str(database),
@@ -291,6 +369,7 @@ def test_main_poll_defers_one_health_alert_until_processing_finishes(
         cli.main(
             [
                 "run",
+                "--ecb-assets",
                 "--local",
                 "--db-path",
                 str(tmp_path / "run.db"),
@@ -396,6 +475,7 @@ def test_main_ecb_preflight_failure_preserves_observations(
         cli.main(
             [
                 "run",
+                "--ecb-assets",
                 "--local",
                 "--db-path",
                 str(database),
@@ -438,6 +518,7 @@ def test_mid_feed_cannot_use_another_registered_source_origin(
         cli.main(
             [
                 "run",
+                "--ecb-assets",
                 "--local",
                 "--db-path",
                 str(tmp_path / "run.db"),

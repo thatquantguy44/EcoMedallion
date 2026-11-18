@@ -199,6 +199,55 @@ without committing them. If fetching or writing fails, the run retains the
 existing file and records a warning. The stage is skipped when Gold is not
 built, including dry runs; library callers retain their explicit refresh option.
 
+### Daily routine: macro/FOMC/Gold, then ECB eligible assets
+
+Run these as **two independent commands**, from the repository root with your
+configured development warehouse and credentials:
+
+```bash
+# 1. Ingest observations, refresh FOMC, then build Gold.
+python -m fred_pipeline run --env dev --refresh-fomc-calendar --no-ecb-assets
+
+# 2. Catch up and refresh the separate ECB security-level eligible-assets history.
+python -m fred_pipeline ecb-assets poll --env dev
+
+# Inspect the accepted ECB release and any quarantines.
+python -m fred_pipeline ecb-assets status --env dev
+```
+
+**`run` now excludes ECB eligible-assets polling by default.** The explicit
+`--no-ecb-assets` above makes the routine clear and also works with older
+versions. FOMC refresh remains on by default and occurs before Gold. Normal ECB
+observation series selected by your manifests remain part of the macro run;
+the separate command manages the signed, security-level eligible-assets list.
+
+The normal manual launch order is macro first, ECB second. These datasets have
+independent jobs: ECB can still run if the macro job fails, and retrying ECB
+does not require rebuilding macro Gold. Choose one operator/scheduler for ECB
+so overlapping launchers do not compete for the authoritative writer lock.
+
+On an existing ECB warehouse, `poll` queries the official MID release search
+from the latest accepted date, merges those results with the finite RSS feed,
+deduplicates them and ingests releases **oldest first**. It automatically
+recovers missed days, including releases no longer advertised by RSS. Every
+release still needs valid signatures, matching XML/CSV payloads and a reconciled
+daily update. A missing TARGET operating date or a bad intermediate release
+stops ingestion; earlier accepted releases remain committed and later ones
+are not published. An empty warehouse begins with the RSS full snapshot and
+records `starts_here`; use the archive workflow for historical coverage.
+
+An ECB failure fails **the ECB command/job** and retains its last accepted
+security history. It does not roll back the completed macro/Gold run. Fix the
+reported discovery, signature, parser or reconciliation problem and retry
+`ecb-assets poll`. Keep `allow_gap: false` for normal runs; `--allow-gap` is a
+reviewed recovery override that explicitly records incomplete coverage.
+
+If you deliberately want one combined CLI command, use `run --ecb-assets`.
+That opt-in runs ECB after macro/Gold and returns nonzero if ECB fails, even
+though macro writes have already committed. Existing automation that relied on
+implicit ECB polling must add `--ecb-assets` or launch the separate ECB job.
+See the [ECB runbook](docs/deployment/ecb_eligible_assets_runbook.md) for recovery.
+
 ### Install the optional Dagster development runtime
 
 The commands below describe the Linux development environment.
@@ -247,6 +296,31 @@ pipeline, ECB security-level eligible assets, ECB health, warehouse health,
 Gold rebuild, FRED metadata reconciliation and FOMC calendar refresh.
 Launch files live in [`resources/dagster/jobs`](resources/dagster/jobs).
 The main job refreshes FOMC by default and leaves ECB to its dedicated job.
+
+For the same two-step development routine, launch these jobs separately:
+
+```bash
+# 1. Macro observations -> FOMC refresh -> Gold; no ECB eligible-assets poll.
+.venv/bin/dagster job execute -m fred_pipeline.orchestration.definitions -a defs \
+  -j macro_pipeline_job -c resources/dagster/jobs/macro_pipeline_job.postgres.yaml
+
+# 2. Automatic oldest-first ECB catch-up, with strict reconciliation.
+.venv/bin/dagster job execute -m fred_pipeline.orchestration.definitions -a defs \
+  -j ecb_eligible_assets_job -c resources/dagster/jobs/ecb_eligible_assets_job.postgres.yaml
+```
+
+In Dagster Launchpad, select those same job names and paste the corresponding
+launch YAML. `macro_pipeline_job` defaults to `build_gold: true` and
+`refresh_fomc_calendar: true`; `ecb_eligible_assets_job` defaults to
+`allow_gap: false` and uses the same catch-up implementation as the CLI. Each
+job reports its own failures. The jobs have no cross-job dependency; launch
+the ECB job independently if the macro job fails. The standalone
+`fomc_refresh_job` is available for calendar-only maintenance and is not a
+prerequisite to the default macro job.
+
+After installing these changes in an existing Dagster deployment, reload or
+restart its code location so scheduled and Launchpad runs use the updated
+definitions. The command-line examples load the current definitions for each run.
 
 ```bash
 .venv/bin/dagster dev -m fred_pipeline.orchestration.definitions -a defs --host 127.0.0.1
@@ -410,11 +484,11 @@ only the flags that differ in meaning are listed per command. (Full detail:
 
 | Command | What it does | Key flags |
 |---|---|---|
-| `run` | Full Bronze → Silver → Gold: extracts active series, rebuilds Gold (unless `--no-gold`), then polls signed ECB eligible-assets releases when the selected SQLite/PostgreSQL backend equals `ecb_assets_authoritative_backend`. ECB results are included in the final JSON and an ECB failure makes the command exit non-zero after observation data is safely persisted. This is the command used by the Databricks job (`resources/fred_pipeline.job.yml`); the dedicated authoritative PostgreSQL ECB timer calls `ecb-assets poll`. | `--local --db-path`, `--series`, `--source` / `--exclude-source`, `--full`, `--dry-run`, `--no-gold`, `--no-ecb-assets`, `--extract-workers`, `--source-workers`, `--rate-limit-per-minute`, `--source-rate-limits` |
+| `run` | Macro Bronze → Silver → Gold: extracts active series, refreshes FOMC before Gold, and rebuilds Gold unless `--no-gold`. ECB eligible assets run separately by default; explicitly add `--ecb-assets` for combined execution after macro/Gold. In combined mode an ECB failure returns nonzero after macro writes have committed. The dedicated PostgreSQL ECB scheduler calls `ecb-assets poll`. | `--local --db-path`, `--series`, `--source` / `--exclude-source`, `--full`, `--dry-run`, `--no-gold`, `--refresh-fomc-calendar` / `--no-refresh-fomc-calendar`, `--ecb-assets` / `--no-ecb-assets`, `--extract-workers`, `--source-workers`, `--rate-limit-per-minute`, `--source-rate-limits` |
 | `price-constituents` | Dynamic Tiingo pricing batch: reads current ETF membership from `gold_index_constituents`, prices only missing/stale tickers (by weight rank), stops on a Tiingo quota hit. **Manual-only — not wired into any scheduled job**; run it yourself (or set up your own schedule) whenever you want constituent coverage refreshed. | `--index-etf`, `--max-symbols`, `--stale-days`, `--rate-limit-per-minute`, `--dry-run`, `--rebuild-gold` |
 | `discover` | Generates a new manifest from a FRED category/release/search — not a refresh, a discovery/authoring tool | `--category-id` / `--release-id` / `--search`, `--frequencies`, `--min-popularity`, `--max`, `--out`, `--dry-run` |
 | `discover-ecb` | Lists ECB SDMX dataflows for candidate manifest authoring | `--list-flows`, `--search`, `--max`, `--json` |
-| `ecb-assets` | `poll`/`ingest-release` discover signed ECB MID releases and advance the point-in-time eligible-securities history; `status`/`verify`/`as-of` inspect it; `inventory` inventories the archive; `alert-drill` safely proves four ECB alert paths to files; `backfill-stage` builds isolated resumable history; and `backfill-promote` atomically publishes a reconciled run. The production PostgreSQL timer templates are `resources/ecb-eligible-assets.*`. | action, `--local --db-path`, `--release-url`, `--release-id`, `--as-of`, `--asset-key`, `--allow-gap` (operator override only), `--from-year`, `--to-year`, `--deep`, `--summary-only`, `--output`, `--max-archive-mb`, `--archive-dir`, `--backfill-run-id`, `--acknowledge-quarantines` |
+| `ecb-assets` | `poll` searches for missed releases beyond RSS and ingests signed releases oldest first; `ingest-release` handles one explicit release with the same strict checks. `status`/`verify`/`as-of` inspect history; `inventory` inventories the archive; `alert-drill` proves alert paths; `backfill-stage` builds isolated history; and `backfill-promote` atomically publishes a reconciled run. PostgreSQL scheduler templates are `resources/ecb-eligible-assets.*`. | action, `--local --db-path`, `--release-url`, `--release-id`, `--as-of`, `--asset-key`, `--allow-gap` (operator override only), `--from-year`, `--to-year`, `--deep`, `--summary-only`, `--output`, `--max-archive-mb`, `--archive-dir`, `--backfill-run-id`, `--acknowledge-quarantines` |
 | `alerts` | Check an email profile, authorize delegated Microsoft access, or preview/test delivery. Test messages are sent only with `--send` and an explicit recipient. | `check` / `auth` / `test`, `--profile`, `--alerting-file`, `--to`, `--send` |
 
 ### Refresh (rebuilds from already-ingested data — no external API calls)

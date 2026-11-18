@@ -64,7 +64,7 @@ and paste its YAML, or pass it with `-c`. Defaults apply when fields are omitted
 | Job | Purpose | Example launch file |
 | --- | --- | --- |
 | `macro_pipeline_job` | Main Bronze/Silver/Gold run; FOMC refresh on, ECB separate | [dev](../../resources/dagster/jobs/macro_pipeline_job.dev.yaml), [PostgreSQL](../../resources/dagster/jobs/macro_pipeline_job.postgres.yaml), [local](../../resources/dagster/jobs/macro_pipeline_job.local.yaml) |
-| `ecb_eligible_assets_job` | Signed ECB MID security-level eligible-assets polling | [PostgreSQL](../../resources/dagster/jobs/ecb_eligible_assets_job.postgres.yaml) |
+| `ecb_eligible_assets_job` | Automatic missed-release discovery and oldest-first signed ECB eligible-assets ingestion | [PostgreSQL](../../resources/dagster/jobs/ecb_eligible_assets_job.postgres.yaml) |
 | `ecb_eligible_assets_health_job` | Accepted-release, signature evidence, counts, history, coverage and source-no-op checks | [PostgreSQL](../../resources/dagster/jobs/ecb_eligible_assets_health_job.postgres.yaml) |
 | `warehouse_health_job` | All-source stored staleness/missingness, capture age, latest-run DQ and required Gold evidence | [PostgreSQL](../../resources/dagster/jobs/warehouse_health_job.postgres.yaml) |
 | `gold_rebuild_job` | Rebuild persisted inputs, with offline FOMC validation | [PostgreSQL](../../resources/dagster/jobs/gold_rebuild_job.postgres.yaml) |
@@ -72,6 +72,7 @@ and paste its YAML, or pass it with `-c`. Defaults apply when fields are omitted
 | `fomc_refresh_job` | Independently refresh and assess the FOMC calendar | [dev](../../resources/dagster/jobs/fomc_refresh_job.dev.yaml) |
 
 ```bash
+# Daily routine step 1: macro observations, FOMC refresh before Gold, no ECB poll.
 # Same core workload as `python -m fred_pipeline run --env dev --no-ecb-assets`.
 # The repository's dev warehouse configuration already selects PostgreSQL.
 .venv/bin/dagster job execute -m fred_pipeline.orchestration.definitions -a defs \
@@ -81,12 +82,24 @@ and paste its YAML, or pass it with `-c`. Defaults apply when fields are omitted
 .venv/bin/dagster job execute -m fred_pipeline.orchestration.definitions -a defs \
   -j macro_pipeline_job -c resources/dagster/jobs/macro_pipeline_job.postgres.yaml
 
+# Daily routine step 2: independent ECB catch-up; keep allow_gap: false.
 .venv/bin/dagster job execute -m fred_pipeline.orchestration.definitions -a defs \
   -j ecb_eligible_assets_job -c resources/dagster/jobs/ecb_eligible_assets_job.postgres.yaml
 
 .venv/bin/dagster job execute -m fred_pipeline.orchestration.definitions -a defs \
   -j fomc_refresh_job -c resources/dagster/jobs/fomc_refresh_job.dev.yaml
 ```
+
+The first two macro commands above are alternatives. Run one macro job and the
+ECB job for the usual routine. These jobs have no cross-job dependency: ECB can
+still run after a macro failure and an ECB retry does not rebuild macro Gold.
+The separate FOMC-only job is optional maintenance; the default macro job
+already refreshes FOMC before Gold. Each job reports its own domain failures.
+ECB discovery recovers releases missing from the finite RSS feed, then ingests
+every recovered release through signatures, XML/CSV parity and reconciliation
+oldest-first. Invalid intermediate releases quarantine and stop advancement;
+previously accepted releases remain committed. See the
+[ECB runbook](ecb_eligible_assets_runbook.md#recover-releases-missing-from-rss).
 
 Main configuration supports series/source/excluded-source lists, incremental or
 `full` extraction, due-date skipping, optional Gold, FOMC refresh, explicit dry

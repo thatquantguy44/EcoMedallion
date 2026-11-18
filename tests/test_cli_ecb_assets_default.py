@@ -62,10 +62,11 @@ def _install_run_fakes(monkeypatch, *, selected_backend="postgres"):
     return warehouse
 
 
-def test_run_parser_enables_ecb_assets_by_default_and_allows_opt_out():
+def test_run_parser_separates_ecb_by_default_and_allows_explicit_combination():
     parser = cli.build_parser()
-    assert parser.parse_args(["run"]).ecb_assets is True
+    assert parser.parse_args(["run"]).ecb_assets is False
     assert parser.parse_args(["run", "--no-ecb-assets"]).ecb_assets is False
+    assert parser.parse_args(["run", "--ecb-assets"]).ecb_assets is True
 
 
 def test_combined_summary_is_deferred_until_after_ecb(monkeypatch, capsys, tmp_path):
@@ -95,7 +96,7 @@ def test_combined_summary_is_deferred_until_after_ecb(monkeypatch, capsys, tmp_p
         lambda *_a, **_k: events.append("ecb") or [{"status": "accepted"}],
     )
     monkeypatch.setattr(cli, "_send_ecb_assets_health_alert", lambda *_a, **_k: None)
-    assert cli._cmd_run(cli.build_parser().parse_args(["run"])) == 0
+    assert cli._cmd_run(cli.build_parser().parse_args(["run", "--ecb-assets"])) == 0
     assert events == ["observations", "ecb", "summary"]
     capsys.readouterr()
 
@@ -125,7 +126,7 @@ def test_cli_passes_fomc_refresh_choice_to_pipeline(
     capsys.readouterr()
 
 
-def test_run_polls_ecb_assets_by_default(monkeypatch, capsys):
+def test_run_polls_ecb_assets_when_explicitly_requested(monkeypatch, capsys):
     warehouse = _install_run_fakes(monkeypatch)
     calls = []
     alerts = []
@@ -140,7 +141,7 @@ def test_run_polls_ecb_assets_by_default(monkeypatch, capsys):
         "_send_ecb_assets_health_alert",
         lambda *args, **kwargs: alerts.append((args, kwargs)),
     )
-    args = cli.build_parser().parse_args(["run"])
+    args = cli.build_parser().parse_args(["run", "--ecb-assets"])
 
     assert cli._cmd_run(args) == 0
     assert len(calls) == 1
@@ -167,7 +168,7 @@ def test_run_reports_ecb_poll_failure_and_closes_warehouse(monkeypatch, capsys):
         "_send_ecb_assets_health_alert",
         lambda *args, **kwargs: alerts.append((args, kwargs)),
     )
-    args = cli.build_parser().parse_args(["run"])
+    args = cli.build_parser().parse_args(["run", "--ecb-assets"])
 
     assert cli._cmd_run(args) == 1
     assert warehouse.closed
@@ -178,19 +179,20 @@ def test_run_reports_ecb_poll_failure_and_closes_warehouse(monkeypatch, capsys):
     assert "MID unavailable" in output
 
 
-def test_run_opt_out_does_not_poll(monkeypatch, capsys):
+@pytest.mark.parametrize("flags", [[], ["--no-ecb-assets"]])
+def test_run_default_and_opt_out_do_not_poll(monkeypatch, capsys, flags):
     warehouse = _install_run_fakes(monkeypatch)
 
     def unexpected(*_args):
         raise AssertionError("ECB poll should be disabled")
 
     monkeypatch.setattr(cli, "_poll_ecb_assets_for_run", unexpected)
-    args = cli.build_parser().parse_args(["run", "--no-ecb-assets"])
+    args = cli.build_parser().parse_args(["run", *flags])
 
     assert cli._cmd_run(args) == 0
     assert warehouse.closed
     output = capsys.readouterr().out
-    assert "disabled by --no-ecb-assets" in output
+    assert "not requested" in output
 
 
 def test_run_does_not_write_ecb_to_non_authoritative_fallback(monkeypatch, capsys):
@@ -200,7 +202,7 @@ def test_run_does_not_write_ecb_to_non_authoritative_fallback(monkeypatch, capsy
         raise AssertionError("ECB poll must not write to a fallback backend")
 
     monkeypatch.setattr(cli, "_poll_ecb_assets_for_run", unexpected)
-    args = cli.build_parser().parse_args(["run"])
+    args = cli.build_parser().parse_args(["run", "--ecb-assets"])
 
     assert cli._cmd_run(args) == 0
     assert warehouse.closed

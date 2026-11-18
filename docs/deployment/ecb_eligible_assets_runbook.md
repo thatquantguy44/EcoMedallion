@@ -105,19 +105,38 @@ tables.
 
 ## Routine polling
 
-`python -m fred_pipeline run --env dev` polls eligible-assets releases by
-default after the observation pipeline finishes when the selected SQLite or
-PostgreSQL backend equals `ecb_assets_authoritative_backend`. The observation
-writes are already committed if ECB polling fails, but the combined command
-exits non-zero and reports `ecb_assets.status=failed` so operations do not
-mistake a partial refresh for complete success. If the observation warehouse is
-not authoritative for ECB, the combined run reports an explicit skip and the
-dedicated poller owns ingestion. Use `--no-ecb-assets` only for a deliberate
-observation-only run; `--dry-run` skips ECB because it has no durable warehouse.
+Run the macro pipeline and ECB as independent workloads:
+
+```bash
+python -m fred_pipeline run --env dev --refresh-fomc-calendar --no-ecb-assets
+python -m fred_pipeline ecb-assets poll --env dev
+```
+
+The macro command now excludes ECB eligible assets by default; FOMC still
+refreshes before Gold. The ECB poll is independent of macro success and does
+not require rebuilding macro Gold for a retry. Dagster's `macro_pipeline_job`
+and `ecb_eligible_assets_job` follow the same contract.
+
+Explicit `run --ecb-assets` retains combined execution when the selected SQLite
+or PostgreSQL backend equals `ecb_assets_authoritative_backend`. Observation
+writes are already committed if ECB fails, but that combined command exits
+nonzero and reports `ecb_assets.status=failed`. Existing automation relying on
+implicit combined execution must add that flag or launch the dedicated job.
+If the observation backend is not authoritative, combined execution reports a
+skip and the dedicated poller owns ingestion. Dry runs do not poll ECB.
 
 ### Recover releases missing from RSS
 
-The RSS feed is finite. After an outage, first compare its eligible-assets
+`poll` automatically searches from the latest accepted ECB local publication
+date to the newest RSS date (or today when the feed contains no eligible-assets
+item). It queries bounded 31-day windows, merges search and RSS metadata,
+deduplicates and sorts releases oldest-first, then applies normal validation.
+Search uses the selected HTTP route, existing retry behavior and the client's
+at-most-one-per-second default request rate. Search failure is visible; it
+never silently falls back to the newest RSS item. An initial empty warehouse
+still uses RSS and marks its initial full snapshot `starts_here`.
+
+The RSS feed is finite. For manual incident investigation, compare its
 publication date with the latest accepted warehouse release. Use the ECB's
 [MID integration guide, section 5.2](https://www.ecb.europa.eu/press/shared/pdf/MID-Catalogue-and-Integration-Guide.en.pdf)
 and official API specifications to query `https://mid.ecb.europa.eu/searchReleases`
@@ -130,6 +149,11 @@ Check the returned dates against TARGET operating days, then pass each
 oldest-first. The existing command verifies signatures and full/update
 reconciliation. Stop on a failure and investigate the quarantine before
 advancing; a missed RSS window alone does not require `--allow-gap`.
+Discovery dates must agree with actual release headers. Missing intermediate
+TARGET dates fail closed even if their net asset changes would have been zero.
+An explicitly approved gap records incomplete coverage instead of claiming
+consecutive history. Successfully accepted earlier releases survive a later
+failure, and repeating `poll` resumes from that accepted frontier.
 
 The development PostgreSQL refresh on 2026-11-10 recovered all 12 signed
 releases from 2026-10-26 through 2026-11-10 this way. Every release was accepted
