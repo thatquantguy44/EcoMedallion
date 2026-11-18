@@ -7,22 +7,25 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Implemented Spec 019 with ten report-specific scripts and Dagster jobs, shared typed extraction, configurable multi-directory delivery, failure-safe publication and operating documentation, on top of merged chronological ECB recovery.
-Stopping point: All report export functionality is implemented; production destination settings, Dagster reload and Power BI refresh remain operator rollout actions.
-Highest priority: Review and configure per-report exports
-Next pickup: Review Spec 019 and its export runbook, provision the read-only PostgreSQL DSN and selected destination variables, reload Dagster, then launch chosen exports after verified Gold completion and before pinning Power BI to a complete version.
-Verification: 54 focused checks passed; all 22 PostgreSQL projections validated; live funding/liquidity and Dagster prime-financing exports each published to two temporary destinations, with one Dagster materialization. All ten help commands, lint, dependency consistency and new documentation links passed. Final full suite against merged main: 2,159 passed, 20 optional skips; repository hooks passed. Native PyArrow/PostgreSQL execution passed on macOS; Windows export checks are included in CI and remain unverified locally.
+Work performed: Created the next-slice branch from merged main, configured the selected project-local Power BI primary for all ten report exports in ignored environment files, and documented persistent worker setup with a portable template.
+Stopping point: Destination paths and a persistent funding/liquidity snapshot are verified. A dedicated read-only service DSN is still unconfigured, and running Dagster workers have not been restarted.
+Highest priority: Provision a dedicated read-only export identity
+Next pickup: Supply a dedicated read-only PostgreSQL DSN through protected worker settings, restart Dagster workers with the configured paths, then run selected exports after verified Gold readiness and pin Power BI to a complete published version.
+Verification: Fresh 54 focused tests passed; all ten report configurations resolve to the primary and file create/rename/remove checks passed. Live Dagster run ca150a60-6ac1-4d70-a5be-38a175e82424 published one funding/liquidity snapshot and materialization using the existing development connection in a read-only transaction. Local paths and environment files are Git-ignored; the earlier 2,159-pass full suite is carried forward, not rerun for this configuration/documentation slice.
 
 ## Next up
 
-1. Review and configure per-report exports
-   Review Spec 019, configure worker destinations and a read-only PostgreSQL
-   identity, reload the code location, then follow Gold → exports → Power BI.
-2. Review remaining freshness and FOMC calendar warnings
+1. Provision a dedicated read-only export identity
+   Supply protected DSN settings and restart the Dagster worker/code server
+   from the configured environment. The local primary is ready for all ten jobs.
+2. Verify readiness and Power BI gateway refresh
+   Require successful Gold and export publication, pin one complete version,
+   and validate gateway access before enabling unattended refresh.
+3. Review remaining freshness and FOMC calendar warnings
    Inspect stale PCEPI/PCEPILFE observations and the configured 2027-12-08 FOMC
    date absent from the fetched Fed page. Chronological ECB recovery is merged.
-3. Require the checkpoint CI check through repository administration
-   The merge-policy requirement remains an administrator action; the existing
+4. Require the checkpoint CI check through repository administration
+   The merge-policy requirement remains an administrator action; existing
    stopped schedules and production rollout gates remain explicit.
 
 ## Generated context
@@ -30,63 +33,37 @@ Verification: 54 focused checks passed; all 22 PostgreSQL projections validated;
 <!-- handoff-context:start -->
 {
   "changed_paths": [
-    ".github/workflows/ci.yml",
     "README.md",
-    "config/powerbi_exports.yml",
-    "docs/deployment/dagster_runbook.md",
     "docs/handoff.md",
-    "docs/powerbi/README.md",
-    "docs/powerbi/postgres-parquet-export.md",
     "docs/powerbi/report-exports.md",
-    "resources/dagster/jobs/powerbi_credit_conditions_export_job.yaml",
-    "resources/dagster/jobs/powerbi_daily_desk_brief_export_job.yaml",
-    "resources/dagster/jobs/powerbi_data_reliability_export_job.yaml",
-    "resources/dagster/jobs/powerbi_equity_collateral_volatility_export_job.yaml",
-    "resources/dagster/jobs/powerbi_etf_collateral_lookthrough_export_job.yaml",
-    "resources/dagster/jobs/powerbi_funding_liquidity_export_job.yaml",
-    "resources/dagster/jobs/powerbi_prime_factor_residual_export_job.yaml",
-    "resources/dagster/jobs/powerbi_prime_financing_basis_export_job.yaml",
-    "resources/dagster/jobs/powerbi_prime_market_stress_export_job.yaml",
-    "resources/dagster/jobs/powerbi_prime_signal_research_export_job.yaml",
-    "scripts/export_powerbi_parquet.py",
-    "scripts/powerbi_exports/export_credit_conditions.py",
-    "scripts/powerbi_exports/export_daily_desk_brief.py",
-    "scripts/powerbi_exports/export_data_reliability.py",
-    "scripts/powerbi_exports/export_equity_collateral_volatility.py",
-    "scripts/powerbi_exports/export_etf_collateral_lookthrough.py",
-    "scripts/powerbi_exports/export_funding_liquidity.py",
-    "scripts/powerbi_exports/export_prime_factor_residual.py",
-    "scripts/powerbi_exports/export_prime_financing_basis.py",
-    "scripts/powerbi_exports/export_prime_market_stress.py",
-    "scripts/powerbi_exports/export_prime_signal_research.py",
-    "specs/spec019/README.md",
-    "src/fred_pipeline/job_runtime.py",
-    "src/fred_pipeline/orchestration/config.py",
-    "src/fred_pipeline/orchestration/definitions.py",
-    "src/fred_pipeline/powerbi_parquet.py",
-    "src/fred_pipeline/powerbi_reports.py",
-    "tasks/plan.md",
-    "tasks/powerbi_report_exports.md",
-    "tasks/todo.md",
-    "tests/test_powerbi_report_exports.py"
+    "resources/powerbi-exports.env.example",
+    "tasks/powerbi_report_exports.md"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "a748624ff21d02b8039c59f0ce35ae76c53a0021",
-  "project_digest": "d789104352815f2c2c85bbb95dacf25dfd756e7dcd73f86db2757a82c18b760a",
+  "prior_head": "fc72e2dffc6d5d555c2c5b387c88fd894d9110ef",
+  "project_digest": "ca99945b5648bb766c6e0a23aa5e93b3f2d883fd30b0ff9da29dd50d6bf0dfc7",
   "recent_commits": [
+    "fc72e2dffc6d5d555c2c5b387c88fd894d9110ef feat: export each Power BI report to configurable destinations (#112)",
     "a748624ff21d02b8039c59f0ce35ae76c53a0021 fix: recover ECB releases in order and separate routine macro jobs (#111)",
     "1779c093e8396071eff2cd95fdbfb7f226fe0697 feat: enforce canonical handoff checkpoints in Git and filesystem workflows (#110)",
     "52e6b1a6070492c4d3e200c75e88e78b7f6892a6 fix: keep local Gold usable when Polars cannot load (#109)",
-    "91f244074b5825fc465b52bac8bc316593ea7586 Add Power BI Securities Finance and prime analytics guides (#108)",
-    "e4abef0eaac850f20c269204231c2d4d1bd13007 perf: bound Gold calendar memory with streaming generation and writes (#107)"
+    "91f244074b5825fc465b52bac8bc316593ea7586 Add Power BI Securities Finance and prime analytics guides (#108)"
   ],
-  "reviewed_digest": "1aa27cff4db70e2ce99e4f5e2832727f2c50388b4a34a63de380e6b40e977054",
+  "reviewed_digest": "92723ffa14f831c6e3e670b97caa9adaf463f26b409ff76290e7abbc3a0bf5fc",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-18T04:15:34Z | powerbi-persistent-local-primary
+
+Work performed: Created the next-slice branch from merged main, configured the selected project-local Power BI primary for all ten report exports in ignored environment files, and documented persistent worker setup with a portable template.
+Stopping point: Destination paths and a persistent funding/liquidity snapshot are verified. A dedicated read-only service DSN is still unconfigured, and running Dagster workers have not been restarted.
+Highest priority: Provision a dedicated read-only export identity
+Next pickup: Supply a dedicated read-only PostgreSQL DSN through protected worker settings, restart Dagster workers with the configured paths, then run selected exports after verified Gold readiness and pin Power BI to a complete published version.
+Verification: Fresh 54 focused tests passed; all ten report configurations resolve to the primary and file create/rename/remove checks passed. Live Dagster run ca150a60-6ac1-4d70-a5be-38a175e82424 published one funding/liquidity snapshot and materialization using the existing development connection in a read-only transaction. Local paths and environment files are Git-ignored; the earlier 2,159-pass full suite is carried forward, not rerun for this configuration/documentation slice.
 
 ### Checkpoint 2026-11-18T04:05:09Z | spec019-powerbi-report-exports
 

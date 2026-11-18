@@ -66,6 +66,46 @@ python scripts/powerbi_exports/export_credit_conditions.py \
 name, never a literal DSN. All options are available through each script's
 `--help`. A configuration file is still read when supplying explicit CLI roots.
 
+## Persist paths for the worker
+
+Copy [the environment example](../../resources/powerbi-exports.env.example) to
+an ignored local file, then edit its absolute paths:
+
+```bash
+mkdir -p data/powerbi_exports
+cp resources/powerbi-exports.env.example data/powerbi_exports/worker.env
+chmod 600 data/powerbi_exports/worker.env
+# Edit worker.env before loading it. Run from the repository root.
+set -a
+. ./data/powerbi_exports/worker.env
+set +a
+python scripts/powerbi_exports/export_funding_liquidity.py
+```
+
+`data/` is Git-ignored. On a development checkout, a persistent primary can be
+`<absolute-project-directory>/data/powerbi_exports/primary`. Use an independent
+mounted directory for a backup destination; two folders on the same disk do
+not provide storage redundancy. The mirror is optional until explicitly selected.
+
+Load this environment in the service/launcher that starts Dagster workers as
+well as the CLI. Setting variables in one terminal does not change already
+running workers. After changing inherited variables, restart the worker/code
+server from the configured environment; reloading definitions inside an existing
+process alone does not change its environment. Dagster's development `.env`
+loader can also read the checkout's ignored `.env` file. Keep a read-only DSN
+in protected worker settings; configuring destinations does not provision a
+database account or turn an existing writer account into a read-only identity.
+Plain Python export scripts use their inherited environment and do not load
+`.env` automatically.
+
+Before first refresh, verify the selected roots can create, rename and remove
+files as the actual worker service account, then run one report export and
+inspect its manifest and pointer. Primary-only setup leaves all ten report jobs
+using the configured primary root. Add further named destinations to the YAML
+and set their path variables, then replace default or per-report
+`destination_ids` to enable them. Never edit the portable template with a
+maintainer's workstation path.
+
 ## Scripts and Dagster jobs
 
 Each script below lives in `scripts/powerbi_exports/`. Job definitions bind the
