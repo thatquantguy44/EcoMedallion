@@ -1,5 +1,7 @@
 # Implementation Plan: Spec 013 Dagster Orchestration
 
+Active Spec 020: [backend readiness and automation checklist](powerbi_backend_readiness.md).
+
 Spec 019 report exports: see [ordered implementation checklist](powerbi_report_exports.md).
 
 Current project ordering is maintained in [the canonical handoff](../docs/handoff.md).
