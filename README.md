@@ -35,7 +35,8 @@ and Kenneth French Data Library — see
 > [`docs/handoffs/run_alerting.md`](./docs/handoffs/run_alerting.md).
 > The active ECB eligible-assets production pickup point is in
 > [`docs/handoffs/ecb_eligible_assets.md`](./docs/handoffs/ecb_eligible_assets.md).
-> The optional Dagster runtime is available; jobs and schedules remain planned.
+> The optional Dagster runtime includes manually launchable jobs; ECB schedules
+> ship stopped.
 > The expanded orchestration, email and networking scope is in
 > [Spec 016](./specs/spec016/README.md), with execution and writer-safety
 > requirements in [Spec 013](./specs/spec013/README.md) and the
@@ -56,7 +57,12 @@ Run **macro/FOMC → successful Gold and readiness checks → report exports →
 Power BI to the published version → refresh**. Current report exports require no
 ECB security-level job. The data reliability report can also run independently
 for diagnosis. Dagster jobs are registered for manual launch; no automatic export
-schedule is enabled. See [setup, all ten jobs, examples and recovery](docs/powerbi/report-exports.md).
+schedule is enabled. Persist worker paths using the
+[environment template](resources/powerbi-exports.env.example) and the
+[worker setup instructions](docs/powerbi/report-exports.md#persist-paths-for-the-worker).
+Use a [dedicated read-only identity](docs/powerbi/report-exports.md#dedicated-read-only-export-identity)
+for the export profile so ingestion retains its own credentials.
+See [setup, all ten jobs, examples and recovery](docs/powerbi/report-exports.md).
 
 ## What it does
 
