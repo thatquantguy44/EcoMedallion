@@ -104,6 +104,11 @@ fred-bronze-to-gold-pipeline/
 
 ## Quickstart (local)
 
+Before contributing, read the current state and newest checkpoint in the
+[canonical handoff](docs/handoff.md). Follow the
+[checkpoint workflow](docs/development/handoff_checkpoints.md) for commits,
+hook activation and operation without Git.
+
 Windows users: follow the
 [Python setup and DLL troubleshooting guide](docs/development/windows_python.md)
 to create a local virtual environment.

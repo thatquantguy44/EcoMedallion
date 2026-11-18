@@ -1,5 +1,9 @@
 # Spec 013 Task Checklist
 
+Current project ordering is maintained in [the canonical handoff](../docs/handoff.md).
+This checklist retains workstream requirements and historical evidence; its
+older pickup instructions defer to the master's current state and newest entry.
+
 Performance work: [Spec 018 checklist](spec018_gold_performance.md),
 governed by [the performance spec](../specs/spec018/README.md).
 

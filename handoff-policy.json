@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "master": "docs/handoff.md",
+  "bootstrap_parent": "3f04f3cc3966910d8276082a3a23dd44c80078bc",
+  "state_dir": ".handoff-state",
+  "include": ["**"],
+  "exclude": [
+    ".git/**", ".handoff-state/**", ".venv/**", "venv/**", "env/**",
+    "**/__pycache__/**", "__pycache__/**", "*.pyc", "*.egg-info/**",
+    ".pytest_cache/**", ".ruff_cache/**", ".coverage", "htmlcov/**",
+    "build/**", "dist/**", "data/**", "vendor/**", "node_modules/**",
+    ".dagster/**", ".databricks/**", ".vscode/**", ".idea/**", ".DS_Store",
+    ".env", "*.key", "secrets.yml", "config/config.yaml", "config/*.local.yaml",
+    "*.db", "*.db-*", "*.sqlite", "*.sqlite3", "*.session.sql"
+  ]
+}
