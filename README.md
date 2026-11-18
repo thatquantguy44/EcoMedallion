@@ -44,6 +44,15 @@ and Kenneth French Data Library — see
 > The series geography mapping specification from main is
 > [`Spec 012`](./specs/spec012/README.md); Dagster is Spec 013.
 
+## QuantSmith market report snapshots
+
+Export capture-time observations and deterministic rate/curve metrics from the
+existing SQLite/PostgreSQL Silver history as immutable, checksummed JSON.
+EcoMedallion owns acquisition, persistence and calculation; QuantSmith consumes
+the packet. See [the snapshot runbook](docs/reporting/market_report_snapshots.md)
+and [Spec 021](specs/spec021/README.md). The initial slice uses seven existing
+FRED rate series and adds no new provider connector or activated schedule.
+
 ## Per-report Power BI exports
 
 Export each of the ten [report guides](docs/powerbi/reports/) using its script in
