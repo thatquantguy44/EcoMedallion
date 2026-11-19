@@ -43,3 +43,39 @@ PYTHONPATH=. python data/benchmarks/spec021_frame/probe.py
 No source warehouse mutation or provider request occurred. The registry removed
 its owned database after verification. Full-scale comparisons remain pending
 suitable capacity; the 50% routine-Gold target is not established by this probe.
+
+## Historical equity replacement and append reads
+
+The prior implementation issued one DELETE per rebuilt ticker against the
+unindexed total-return output. The candidate uses parameter-bound groups of at
+most 400 tickers, retaining the transaction, checkpoint and compute behavior.
+The regression changes a 601-ticker refresh from 601 scans/statements to two;
+untouched SPY/RSP rows and every rebuilt field match the reference engine on
+SQLite and PostgreSQL.
+
+Three alternating pairs use 400 synthetic tickers × 500 daily prices (200,000
+output rows) in an owned disposable PostgreSQL database. The baseline method
+is extracted from merged commit `78e1ef4`; inputs and existing output are the
+same for each historical-rebuild call. Setup and full sorted output hashing
+are outside the timed method/commit. All Gold data-table hashes and entity
+checkpoint states match after both methods in every pair.
+
+| Pair | Per-ticker DELETE, seconds | Batched DELETE, seconds |
+| --- | ---: | ---: |
+| 1 | 3.2945 | 1.5378 |
+| 2 (reverse order) | 3.4255 | 1.3239 |
+| 3 | 4.3494 | 1.4642 |
+| Median | 3.4255 | 1.4642 |
+
+This is a 57.3% component latency reduction (2.34× throughput), not a production
+Gold result. No index/schema migration was required. Protected probe/results:
+`data/benchmarks/spec021_equity/{probe.py,results.json}`. Run from the repository
+root with `PYTHONPATH=. python data/benchmarks/spec021_equity/probe.py`.
+
+Strict appends now select only each affected ticker's last trailing year of raw
+inputs, plus future new observations. Return-index state supplies the previous
+close; the retained dividend history preserves ACT/365 sums. Historical revisions
+and missing/incompatible progress still read complete histories. Tests on both
+adapters verify bounded append reads, dividend values, full-build equality and
+full-history recovery after an old dividend revision. Existing dependency and
+rollback tests also pass; 66 focused equity/dependency checks completed.

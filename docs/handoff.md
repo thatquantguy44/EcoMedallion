@@ -7,11 +7,11 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Implemented bounded native Polars CSV COPY for supported PostgreSQL frames, preserving exact scalar encodings, legacy fallback/upsert adaptation and owner-thread transaction behavior.
-Stopping point: Five new PostgreSQL COPY regressions and existing core Gold rollback/parity checks pass. Three paired one-million-row writes match every output hash; median write time is 1.3065 seconds for Python rows versus 0.6733 seconds for native CSV, retaining the slower first native trial.
+Work performed: Batched historical equity replacements and bounded strict-append raw reads to the checkpoint frontier minus 365 days while preserving full-history revision recovery and dividend calculations.
+Stopping point: Sixty-six equity/dependency checks pass on SQLite and PostgreSQL. A 601-ticker regression uses two replacement statements and preserves untouched output. Three isolated 400-ticker timing pairs match all Gold hashes and entity state; median component latency is 3.4255 versus 1.4642 seconds.
 Highest priority: Complete measured PostgreSQL Gold throughput work
-Next pickup: Batch repeated equity replacement scans, remove duplicate rolling materialization and release consumed terminal results; then extend benchmark cohorts/targets and run all-output comparisons and the final full suite.
-Verification: New COPY edge cases, float-bit parity, nulls, bounded batches, owner-thread writes, midstream failure/retry, fallback/upserts and existing PostgreSQL core Gold no-op/revision/extension/rollback pass. Component medians show 48.5% less write time, not a whole-Gold claim. Probe database was removed. Source is 98.48 GiB and local free space about 33 GiB; full-scale target remains unverified.
+Next pickup: Implement lazy rolling rows and earlier terminal-result release, then extend the PostgreSQL benchmark for wider cohorts/separate targets and run complete paired output comparisons plus the final regression suite.
+Verification: Both adapter cases preserve reference output, unaffected tickers, trailing dividends, historical recovery and existing dependency/rollback semantics. Three synthetic historical-rebuild pairs show a 57.3% component reduction; no whole-Gold or production-volume claim. Probe database removed; live warehouse unchanged. Full-scale capacity remains unavailable locally.
 
 ## Next up
 
@@ -33,27 +33,35 @@ Verification: New COPY edge cases, float-bit parity, nulls, bounded batches, own
     "docs/handoff.md",
     "specs/spec021/README.md",
     "specs/spec021/results.md",
-    "src/fred_pipeline/io/postgres_store.py",
+    "src/fred_pipeline/io/local_store.py",
     "tasks/postgres_gold_throughput.md",
-    "tests/test_postgres_frame_copy.py"
+    "tests/test_equity_replacement_batches.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "37b5b6ebb053ee6b896b76bcdc7fc5ec60d0ec5a",
-  "project_digest": "acd50b3d5e226bbf6a2f85b088ae612462a85d047f1d7917dd1cfba77e0c0afc",
+  "prior_head": "e59681421fb4c1722458b7f33fd9bb0586c5280a",
+  "project_digest": "c718a95c1ae7056d6875419c68032feacab3074ceb630a589e221e35b2e7ae6f",
   "recent_commits": [
+    "e59681421fb4c1722458b7f33fd9bb0586c5280a perf: stream columnar frames into PostgreSQL COPY",
     "37b5b6ebb053ee6b896b76bcdc7fc5ec60d0ec5a perf: explain Gold rebuild and resume decisions",
     "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)",
     "c3d499f1d016355e649f9920929f96bb3915d91d chore: move worker environment and example to project root (#114)",
-    "76fad2984d4e87411714d2adc1248f4bff6611e0 Configure persistent Power BI destinations and dedicated read-only workers (#113)",
-    "fc72e2dffc6d5d555c2c5b387c88fd894d9110ef feat: export each Power BI report to configurable destinations (#112)"
+    "76fad2984d4e87411714d2adc1248f4bff6611e0 Configure persistent Power BI destinations and dedicated read-only workers (#113)"
   ],
-  "reviewed_digest": "9117c5db256932eb1b2e3f421b2c65aa162745cda238c70e060b27c5aaf937a0",
+  "reviewed_digest": "6b735a055656d5d39be0495025dbd04365bcd319ce6f2ba27de9e9090638f15d",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-19T17:57:11Z | spec021-equity-refresh
+
+Work performed: Batched historical equity replacements and bounded strict-append raw reads to the checkpoint frontier minus 365 days while preserving full-history revision recovery and dividend calculations.
+Stopping point: Sixty-six equity/dependency checks pass on SQLite and PostgreSQL. A 601-ticker regression uses two replacement statements and preserves untouched output. Three isolated 400-ticker timing pairs match all Gold hashes and entity state; median component latency is 3.4255 versus 1.4642 seconds.
+Highest priority: Complete measured PostgreSQL Gold throughput work
+Next pickup: Implement lazy rolling rows and earlier terminal-result release, then extend the PostgreSQL benchmark for wider cohorts/separate targets and run complete paired output comparisons plus the final regression suite.
+Verification: Both adapter cases preserve reference output, unaffected tickers, trailing dividends, historical recovery and existing dependency/rollback semantics. Three synthetic historical-rebuild pairs show a 57.3% component reduction; no whole-Gold or production-volume claim. Probe database removed; live warehouse unchanged. Full-scale capacity remains unavailable locally.
 
 ### Checkpoint 2026-11-19T17:51:47Z | spec021-columnar-copy
 

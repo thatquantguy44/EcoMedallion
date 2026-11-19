@@ -25,6 +25,9 @@ baseline. Characterize existing Spec 018 incremental paths and COPY writes first
   append/revision/fallback counts using bounded, sanitized performance metadata.
 - Optimize repeated equity replacement scans without changing rebuilt tickers,
   untouched entities, output values or checkpoint behavior.
+- Strict equity appends may bound raw reads to the checkpoint frontier minus
+  365 days, retaining ACT/365 dividend coverage. Missing/incompatible checkpoints
+  and historical revisions retain the complete-history recovery path.
 - Serialize supported Polars scalar frames as bounded native CSV COPY blocks;
   preserve exact float values, null/empty-string distinctions, boolean encoding,
   fallback types, upserts and enclosing transaction behavior.

@@ -7,7 +7,7 @@ Contract: [Spec 021](../specs/spec021/README.md). Project ordering:
   and resume reasons, and verify sanitized counters with pytest.
 - [x] Columnar COPY: preserve scalar/CSV edge cases and row-adaptation fallbacks;
   verify bounded owner-thread writes, rollback/retry and paired timing.
-- [ ] Equity replacement: reproduce repeated scans, batch affected tickers,
+- [x] Equity replacement: reproduce repeated scans, batch affected tickers,
   verify untouched entities, revisions, rollback and reference parity.
 - [ ] Rolling memory: lazy internal rows with legacy list compatibility;
   verify frozen/reference outputs and allocation costs.

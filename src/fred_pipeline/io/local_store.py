@@ -1253,6 +1253,7 @@ class LocalWarehouse:
         sources: Sequence[str] = (),
         series_ids: Sequence[str] = (),
         series_id_suffixes: Sequence[str] = (),
+        start_dates: dict[str, str] | None = None,
     ) -> list[dict[str, Any]]:
         """Read only the raw Silver rows required by one Gold consumer.
 
@@ -1281,8 +1282,11 @@ class LocalWarehouse:
             clauses.append(f"source IN ({', '.join('?' for _ in source_values)})")
             params.extend(source_values)
         if series_values:
-            clauses.append(f"series_id IN ({', '.join('?' for _ in series_values)})")
-            params.extend(series_values)
+            predicate, values = series_predicate(series_values, start_dates)
+            clauses.append(predicate.removeprefix(" WHERE "))
+            params.extend(values)
+        if start_dates and (not series_values or set(start_dates) - set(series_values)):
+            raise ValueError("Date bounds require explicitly selected series IDs")
         if suffix_values:
             clauses.append(
                 "(" + " OR ".join("series_id LIKE ?" for _ in suffix_values) + ")"
@@ -2108,6 +2112,7 @@ class LocalWarehouse:
         table_name = "gold_equity_total_return_index"
         checkpoint_table = table_name
         from fred_pipeline.io.gold_dependencies import TRI_CONFIG_HASH
+        from fred_pipeline.io.gold_core import batches
 
         config_hash = TRI_CONFIG_HASH
 
@@ -2192,8 +2197,14 @@ class LocalWarehouse:
                     )
                 )
 
-        for ticker in to_delete:
-            self.conn.execute(f"DELETE FROM {table_name} WHERE ticker = ?", (ticker,))
+        # These outputs intentionally have no ticker index. One delete per
+        # rebuilt entity repeatedly scans the entire historical table.
+        for batch in batches(to_delete):
+            placeholders = ",".join("?" for _ in batch)
+            self.conn.execute(
+                f"DELETE FROM {table_name} WHERE ticker IN ({placeholders})",
+                tuple(batch),
+            )
         if new_rows:
             self._insert(table_name, new_rows)
         self._write_checkpoints_batch(checkpoint_table, checkpoint_entries)
@@ -3097,6 +3108,26 @@ class LocalWarehouse:
                 else []
             )
             tiingo_total_return_rows = []
+            read_starts = {}
+            if tri_compatible:
+                for ticker in {sid.rpartition(":")[0] for sid in tri_ids}:
+                    checkpoint = tri_checkpoints.get(ticker)
+                    fields = [
+                        ticker + ":" + f for f in ("close", "divCash", "splitFactor")
+                    ]
+                    changed_dates = [touched[sid] for sid in fields if sid in touched]
+                    if (
+                        checkpoint
+                        and changed_dates
+                        and min(changed_dates) > checkpoint["frontier_date"]
+                    ):
+                        # Returns resume from checkpoint state, while trailing
+                        # dividends still need a complete ACT/365 lookback.
+                        cutoff = (
+                            _dt.date.fromisoformat(checkpoint["frontier_date"])
+                            - _dt.timedelta(days=365)
+                        ).isoformat()
+                        read_starts.update({sid: cutoff for sid in fields})
             for selected_ids in batches(read_ids) if read_ids else [()]:
                 tiingo_total_return_rows.extend(
                     _stage_timed("read_silver_tiingo_total_return")(
@@ -3105,6 +3136,11 @@ class LocalWarehouse:
                         sources=("tiingo",),
                         series_ids=selected_ids,
                         series_id_suffixes=("close", "divCash", "splitFactor"),
+                        start_dates={
+                            sid: read_starts[sid]
+                            for sid in selected_ids
+                            if sid in read_starts
+                        },
                     )
                 )
             _stage_timed("equity_total_return_index_incremental")(
