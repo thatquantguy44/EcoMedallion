@@ -1,11 +1,18 @@
 """Benchmark comparisons must distinguish parity, timing gates and sample limits."""
 
 import json
+import subprocess
 
 import pytest
 
 pytest.importorskip("psycopg")
 from scripts import benchmark_postgres_gold as bench  # noqa: E402
+
+
+def test_revision_labels_resolve_to_immutable_source_commits():
+    expected = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+    assert bench.resolve_revision("HEAD") == expected
+    assert bench.resolve_revision(expected[:8]) == expected
 
 
 def samples(candidate=50, full=100):

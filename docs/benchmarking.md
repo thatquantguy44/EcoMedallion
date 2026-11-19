@@ -148,6 +148,15 @@ always fail. One-repeat smoke checks never certify performance targets.
 Current physical capacity does not support a full isolated warehouse comparison;
 the user selected bounded benchmarks. No full-scale speed guarantee is claimed.
 
+Calendar reuse keys include an immutable deployment revision, active calendar
+names, closure rules and effective recession flags. The harness resolves labels
+and short refs to full commit IDs before exporting code. For packaged production
+workers without Git metadata, set `FRED_CODE_REVISION` to the deployed full Git
+commit ID and restart workers with the release. Unverifiable revisions disable
+reuse. Use `gold --full` after out-of-band data edits or local uncommitted rule
+changes. Calendar guards validate bounds, day uniqueness and cardinality; they
+do not certify arbitrary manual edits to calendar attributes.
+
 ## Benchmark smoke tests
 
 The fixture smoke tests are in `tests/test_benchmark_pipeline.py`. Run them with:

@@ -108,3 +108,45 @@ after their last write. Only model inputs with later consumers remain live.
 A weak-reference regression observes real Gold execution and checks that
 consumed terminal result lists are gone before raw equity reads. The parallel
 executor, worker cap, write order and transaction boundaries are unchanged.
+
+## Preliminary complete-Gold trial and measured follow-up
+
+The first real-data comparison captured 452,573 Silver rows and 27 metadata rows,
+covering all 49 requested IDs. Baseline `78e1ef4` and candidate `2e7f605` matched
+every Gold data-table hash in bootstrap, unchanged, append, revision and full
+workloads. This is one complete pair, not a repeated timing acceptance result.
+
+| Workload | Baseline seconds | Preliminary candidate seconds |
+| --- | ---: | ---: |
+| Checkpoint bootstrap | 95.883 | 96.820 |
+| Unchanged | 5.134 | 5.353 |
+| Append | 6.845 | 4.789 |
+| Revision | 9.627 | 7.793 |
+| Forced full | 100.308 | 94.658 |
+
+This trial did not meet the proposed routine target. The baseline unchanged
+profile spent 1.253 seconds generating/writing dates and 1.228 seconds on market
+calendars; append spent 1.523/1.618 seconds. The controller was deliberately
+stopped after preserving the complete pair, and its owned-database cleanup was
+verified. Protected preliminary artifacts: `data/benchmarks/spec021_gold_pairs/`.
+They remain separate from final candidate acceptance evidence.
+
+The measured follow-up introduces guarded calendar no-op/append progress.
+Full immutable code revisions, active calendars, closure data and effective
+recession flags govern reuse. Bounds, row counts, distinct dates and calendar
+names are checked before reuse. Missing/damaged/incompatible state, source/rule
+changes, backward range changes and full builds use the reference rebuild.
+Unverifiable revisions disable reuse. Progress is written only after both
+calendar writes, in the Gold transaction. Packaged deployments must provide
+their immutable full revision; local uncommitted rule/data edits require full
+recovery, as described in the benchmark guide.
+
+Twenty-six dedicated SQLite/PostgreSQL cases cover no-op generation avoidance,
+month/year/leap append equality, recession/rule changes, backfills/retreats,
+missing/duplicate/renamed rows, corrupt progress, unknown revisions and complete
+append rollback/retry. Existing full calendar streaming/rollback and core tests
+also pass. Full-batch injection tests now explicitly request full rebuilds;
+new append failure tests cover the incremental path. Benchmark ref labels resolve
+to immutable commits so worker calendar keys identify the exported source.
+The final code must still complete three paired real-data comparisons and the
+full regression suite before final timing claims.

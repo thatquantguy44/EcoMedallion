@@ -217,7 +217,8 @@ def test_failed_calendar_batch_preserves_all_gold_and_progress_then_retries(
         warehouse, method, fail_during_copy if postgres else fail_after_copy
     )
     with pytest.raises(RuntimeError, match="injected after calendar batch"):
-        warehouse.build_gold()
+        # Exercise full multi-batch COPY even when the new append range is short.
+        warehouse.build_gold(full=True)
     assert batches == failed_batch
     assert warehouse._defer_commits is False
     assert _gold_snapshot(warehouse) == before

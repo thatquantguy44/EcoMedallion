@@ -45,6 +45,14 @@ PREFIX = "fred_bench018_"
 WORKLOADS = ("upgrade", "unchanged", "append", "revision", "full")
 
 
+def resolve_revision(ref):
+    return subprocess.check_output(
+        ["git", "rev-parse", "--verify", "--end-of-options", ref + "^{commit}"],
+        text=True,
+        stderr=subprocess.DEVNULL,
+    ).strip()
+
+
 def load_cohort(path):
     values = list(SERIES) if path is None else json.loads(Path(path).read_text())
     if (
@@ -430,6 +438,13 @@ def run(args):
         load_warehouse_config(environment="dev").backends["postgres"]
     )
     series = load_cohort(args.series_file)
+    commits = {
+        label: resolve_revision(ref)
+        for label, ref in (
+            ("baseline", args.baseline_ref),
+            ("candidate", args.candidate_ref),
+        )
+    }
     source_dsn = os.environ.get("FRED_BENCHMARK_SOURCE_DSN") or settings.dsn
     destination_dsn = target_dsn(settings.dsn, args.target_dsn_env)
     databases = OwnedDatabases(
@@ -438,6 +453,8 @@ def run(args):
     result = {
         "baseline_ref": args.baseline_ref,
         "candidate_ref": args.candidate_ref,
+        "baseline_commit": commits["baseline"],
+        "candidate_commit": commits["candidate"],
         "as_of": args.as_of,
         "series": series,
         "target_configured_separately": args.target_dsn_env is not None,
@@ -450,16 +467,14 @@ def run(args):
         ("candidate", args.candidate_ref),
     ):
         sources[label] = args.output_dir / label
-        export_source(ref, sources[label])
+        export_source(commits[label], sources[label])
 
     def launch(label, database, output, prepare=False):
         env = dict(
             os.environ,
             PYTHONPATH=str((sources[label] / "src").resolve()),
             FRED_BENCHMARK_SOURCE=str((sources[label] / "src").resolve()),
-            FRED_CODE_REVISION=args.baseline_ref
-            if label == "baseline"
-            else args.candidate_ref,
+            FRED_CODE_REVISION=commits[label],
             FRED_BENCHMARK_DSN=databases.dsn(database),
             FRED_NOTIFY_ON="never",
         )

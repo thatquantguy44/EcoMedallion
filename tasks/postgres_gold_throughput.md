@@ -13,6 +13,10 @@ Contract: [Spec 021](../specs/spec021/README.md). Project ordering:
   verify frozen/reference outputs and allocation costs.
 - [x] Terminal lifetime: release results after last use without changing
   computation concurrency or warehouse-thread ownership.
+- [x] Calendar reuse: first paired real-data trial found calendar writes consume
+  about half of warm Gold time. Add guarded no-op/append paths, recovery and
+  rollback tests, then repeat final candidate comparisons. Preliminary pairs
+  do not meet the proposed timing target and are not final acceptance evidence.
 - [ ] Benchmark/gates: reproducible wider cohorts and isolated target,
   capacity checks, repeated all-output comparisons and before/after evidence.
 - [ ] Full suite, lint, runbook/results, checkpoints, push and PR.

@@ -2583,8 +2583,6 @@ class LocalWarehouse:
             compute_spread_inversion_episodes,
             compute_treasury_curve,
             compute_treasury_curve_rolling,
-            iter_dim_date,
-            iter_market_calendar,
         )
 
         meta_rows = self.query(
@@ -2701,17 +2699,15 @@ class LocalWarehouse:
             ]
         )
         usrec = latest_by_series.get(RECESSION_SERIES, [])
-        self.conn.execute("DELETE FROM gold_dim_date")
-        self.conn.execute("DELETE FROM gold_market_calendar")
-        if obs_dates:
-            _stage_timed("calendar_dim_date")(self._insert_calendar_rows)(
-                "gold_dim_date",
-                iter_dim_date(min(obs_dates), max(obs_dates), usrec),
-            )
-            _stage_timed("market_calendar")(self._insert_calendar_rows)(
-                "gold_market_calendar",
-                iter_market_calendar(min(obs_dates), max(obs_dates)),
-            )
+        from fred_pipeline.io.gold_calendars import refresh_calendars
+
+        refresh_calendars(
+            self,
+            min(obs_dates) if obs_dates else None,
+            max(obs_dates) if obs_dates else None,
+            usrec,
+            full=full,
+        )
 
         # spec003 Phase 2: each entry individually _stage_timed so a
         # per-function breakdown is available (see the module-level comment

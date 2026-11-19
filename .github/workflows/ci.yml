@@ -175,3 +175,4 @@ jobs:
           tests/test_gold_dependencies.py tests/test_powerbi_readiness_postgres.py
           tests/test_postgres_frame_copy.py tests/test_equity_replacement_batches.py
           tests/test_gold_throughput.py tests/test_gold_benchmark_gates.py
+          tests/test_gold_calendar_reuse.py tests/test_gold_calendars.py

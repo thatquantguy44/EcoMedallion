@@ -7,11 +7,11 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Extended the Gold comparison harness with reproducible bounded cohorts, captured row inventories, protected separate target/source settings, true checkpoint bootstrap and fail-closed output/timing/RSS gates; added PostgreSQL CI selections and operator guidance.
-Stopping point: Eleven harness/gate/PostgreSQL checks pass. All optimization slices are implemented; the next step is three paired bounded real-data comparisons of all Gold outputs, followed by the complete suite and final evidence.
+Work performed: Followed the measured warm calendar bottleneck with guarded calendar reuse and append-only generation, complete recovery/rollback coverage and immutable benchmark source resolution. Updated operating guidance and CI coverage.
+Stopping point: The preliminary 49-series pair matched all Gold outputs but missed the routine timing target; remaining trials were stopped and all owned databases removed. Calendar no-op/append code and 26 dedicated adapter cases now pass, alongside existing calendar/core and 12 harness checks. Final paired timing and full-suite validation remain.
 Highest priority: Complete measured PostgreSQL Gold throughput work
-Next pickup: Capture the approved bounded real-data cohort, compare merged baseline against this branch for all five workloads in three alternating pairs, inspect timing/RSS targets honestly, then run the full regression suite and ship the reviewed branch.
-Verification: Eleven comparison tests pass, including malformed/incomplete evidence, required repeats, protected target settings, read-only selected complete histories, row-limit rejection before copying, related ticker metadata and progress-only bootstrap reset. Source-copy safeguards cap declared cohorts at 256 IDs and one million Silver rows; the existing eight-GiB physical scratch minimum remains a floor, not full-scale capacity proof. The user selected bounded benchmarks; no production-volume claim is made.
+Next pickup: Freeze this calendar-aware candidate, rerun three paired bounded real-data comparisons on the 49-series cohort, inspect the 50% timing and 10% full/RSS gates, then run the complete suite, record honest final results, push and open the PR.
+Verification: Dedicated tests cover month/year/leap appends, full-reference equality, code/rule/recession invalidation, damaged calendar recovery, unknown revision fallback and complete append rollback/retry on SQLite/PostgreSQL. Older multi-batch failure checks explicitly use full rebuilds. The benchmark resolves ref names to full commits; protected preliminary controls remain distinct from final evidence. Source warehouse unchanged and all interrupted-controller databases cleaned up. Bounded benchmarks remain the user-approved scope.
 
 ## Next up
 
@@ -31,29 +31,44 @@ Verification: Eleven comparison tests pass, including malformed/incomplete evide
 {
   "changed_paths": [
     ".github/workflows/ci.yml",
+    "README.md",
     "docs/benchmarking.md",
     "docs/handoff.md",
     "scripts/benchmark_postgres_gold.py",
+    "specs/spec021/README.md",
+    "specs/spec021/results.md",
+    "src/fred_pipeline/io/gold_calendars.py",
+    "src/fred_pipeline/io/local_store.py",
+    "tasks/postgres_gold_throughput.md",
     "tests/test_gold_benchmark_gates.py",
-    "tests/test_postgres_benchmark.py"
+    "tests/test_gold_calendar_reuse.py",
+    "tests/test_gold_calendars.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "8f6ebef8dea85f684d765c36267fdfd3180ef587",
-  "project_digest": "051877206ae8076d99faefbdc080edf75788e5e6a5e2cbf9df51a6186a953a24",
+  "prior_head": "2e7f60522ab7e21c393b87ce85e2ccbb5dc12b03",
+  "project_digest": "24cac644b01608cb5e10a68da55da34afb9c9af5900940cc5b33242e7cb4ab31",
   "recent_commits": [
+    "2e7f60522ab7e21c393b87ce85e2ccbb5dc12b03 perf: add reproducible Gold cohorts and comparison gates",
     "8f6ebef8dea85f684d765c36267fdfd3180ef587 perf: stream rolling rows and release consumed Gold results",
     "0aa6ecb5537f33d0b47bc0e0b836d6c6af34b6b5 perf: batch equity refreshes and bound append history reads",
     "e59681421fb4c1722458b7f33fd9bb0586c5280a perf: stream columnar frames into PostgreSQL COPY",
-    "37b5b6ebb053ee6b896b76bcdc7fc5ec60d0ec5a perf: explain Gold rebuild and resume decisions",
-    "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)"
+    "37b5b6ebb053ee6b896b76bcdc7fc5ec60d0ec5a perf: explain Gold rebuild and resume decisions"
   ],
-  "reviewed_digest": "d9726c0bb403de1a017fbe86606eb50d20ad450034205dbf85f847022694e2db",
+  "reviewed_digest": "3a4fc8575b53b39163f8e5e93cdc619fade72f6f3c0fc378d122b10c0b94dbeb",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-19T18:49:11Z | spec021-calendar-reuse
+
+Work performed: Followed the measured warm calendar bottleneck with guarded calendar reuse and append-only generation, complete recovery/rollback coverage and immutable benchmark source resolution. Updated operating guidance and CI coverage.
+Stopping point: The preliminary 49-series pair matched all Gold outputs but missed the routine timing target; remaining trials were stopped and all owned databases removed. Calendar no-op/append code and 26 dedicated adapter cases now pass, alongside existing calendar/core and 12 harness checks. Final paired timing and full-suite validation remain.
+Highest priority: Complete measured PostgreSQL Gold throughput work
+Next pickup: Freeze this calendar-aware candidate, rerun three paired bounded real-data comparisons on the 49-series cohort, inspect the 50% timing and 10% full/RSS gates, then run the complete suite, record honest final results, push and open the PR.
+Verification: Dedicated tests cover month/year/leap appends, full-reference equality, code/rule/recession invalidation, damaged calendar recovery, unknown revision fallback and complete append rollback/retry on SQLite/PostgreSQL. Older multi-batch failure checks explicitly use full rebuilds. The benchmark resolves ref names to full commits; protected preliminary controls remain distinct from final evidence. Source warehouse unchanged and all interrupted-controller databases cleaned up. Bounded benchmarks remain the user-approved scope.
 
 ### Checkpoint 2026-11-19T18:15:53Z | spec021-benchmark-gates
 

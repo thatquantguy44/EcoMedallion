@@ -35,6 +35,12 @@ baseline. Characterize existing Spec 018 incremental paths and COPY writes first
   and exact prefix-sum arithmetic, windows, ties and date order.
 - Drop terminal results after their last use; retain main-thread warehouse
   access, dependency order, transaction boundaries and conservative concurrency.
+- Follow the measured warm-run bottleneck: reuse valid calendars and append
+  new dates when input bounds, recession flags and immutable code/rule signatures
+  permit it. Guard cardinality, uniqueness, bounds and calendar names; otherwise
+  rebuild. Recession/rule changes, backfills, retreats, missing progress and
+  `--full` retain full recovery. Rows and progress share the Gold transaction.
+  An unverifiable revision disables reuse.
 - Extend the existing PostgreSQL benchmark for a reproducible wider cohort and
   separate disposable target, with capacity checks and safe cleanup.
 - Compare every Gold data table across bootstrap, unchanged, append, revision
