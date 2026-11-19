@@ -7,11 +7,11 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Batched historical equity replacements and bounded strict-append raw reads to the checkpoint frontier minus 365 days while preserving full-history revision recovery and dividend calculations.
-Stopping point: Sixty-six equity/dependency checks pass on SQLite and PostgreSQL. A 601-ticker regression uses two replacement statements and preserves untouched output. Three isolated 400-ticker timing pairs match all Gold hashes and entity state; median component latency is 3.4255 versus 1.4642 seconds.
+Work performed: Implemented lazy rolling helper rows and early release of persisted terminal results, preserving legacy list APIs, exact prefix arithmetic, transaction order and existing concurrency.
+Stopping point: Rolling, terminal and core checks pass, including a frozen legacy hash, an allocation budget and weak-reference lifetime verification during real Gold execution. Three separate allocation pairs match every one of 139,522 helper rows and reduce traced temporary peaks from 54.73 MiB to 1.39 MiB.
 Highest priority: Complete measured PostgreSQL Gold throughput work
-Next pickup: Implement lazy rolling rows and earlier terminal-result release, then extend the PostgreSQL benchmark for wider cohorts/separate targets and run complete paired output comparisons plus the final regression suite.
-Verification: Both adapter cases preserve reference output, unaffected tickers, trailing dividends, historical recovery and existing dependency/rollback semantics. Three synthetic historical-rebuild pairs show a 57.3% component reduction; no whole-Gold or production-volume claim. Probe database removed; live warehouse unchanged. Full-scale capacity remains unavailable locally.
+Next pickup: Extend the PostgreSQL comparison harness for reproducible wider cohorts, optional isolated target credentials and inspectable performance gates; run bounded real-data paired comparisons, then the complete regression suite and final operating documentation.
+Verification: All rolling/terminal/core checks passed. Three tracemalloc pairs have identical complete helper hashes; the 97.5% temporary-allocation reduction is not a whole-worker RSS claim. Owner-thread writes, worker count and model input lifetimes remain intact. The user explicitly selected bounded benchmarks for now; full-scale speed and capacity proof remain outside the current measured acceptance.
 
 ## Next up
 
@@ -31,29 +31,37 @@ Verification: Both adapter cases preserve reference output, unaffected tickers, 
 {
   "changed_paths": [
     "docs/handoff.md",
-    "specs/spec021/README.md",
     "specs/spec021/results.md",
     "src/fred_pipeline/io/local_store.py",
+    "src/fred_pipeline/writer/terminal_views.py",
     "tasks/postgres_gold_throughput.md",
-    "tests/test_equity_replacement_batches.py"
+    "tests/test_terminal_streaming.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "e59681421fb4c1722458b7f33fd9bb0586c5280a",
-  "project_digest": "c718a95c1ae7056d6875419c68032feacab3074ceb630a589e221e35b2e7ae6f",
+  "prior_head": "0aa6ecb5537f33d0b47bc0e0b836d6c6af34b6b5",
+  "project_digest": "b273db577a93b8685173a9f62a4ddae6e0f12eb53f77c5294adf73b4d5278833",
   "recent_commits": [
+    "0aa6ecb5537f33d0b47bc0e0b836d6c6af34b6b5 perf: batch equity refreshes and bound append history reads",
     "e59681421fb4c1722458b7f33fd9bb0586c5280a perf: stream columnar frames into PostgreSQL COPY",
     "37b5b6ebb053ee6b896b76bcdc7fc5ec60d0ec5a perf: explain Gold rebuild and resume decisions",
     "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)",
-    "c3d499f1d016355e649f9920929f96bb3915d91d chore: move worker environment and example to project root (#114)",
-    "76fad2984d4e87411714d2adc1248f4bff6611e0 Configure persistent Power BI destinations and dedicated read-only workers (#113)"
+    "c3d499f1d016355e649f9920929f96bb3915d91d chore: move worker environment and example to project root (#114)"
   ],
-  "reviewed_digest": "6b735a055656d5d39be0495025dbd04365bcd319ce6f2ba27de9e9090638f15d",
+  "reviewed_digest": "41540b5bdf37c082886ee6d8d03d8932f1bb4e5f4d369933585f7b147f661800",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-19T18:03:15Z | spec021-rolling-memory
+
+Work performed: Implemented lazy rolling helper rows and early release of persisted terminal results, preserving legacy list APIs, exact prefix arithmetic, transaction order and existing concurrency.
+Stopping point: Rolling, terminal and core checks pass, including a frozen legacy hash, an allocation budget and weak-reference lifetime verification during real Gold execution. Three separate allocation pairs match every one of 139,522 helper rows and reduce traced temporary peaks from 54.73 MiB to 1.39 MiB.
+Highest priority: Complete measured PostgreSQL Gold throughput work
+Next pickup: Extend the PostgreSQL comparison harness for reproducible wider cohorts, optional isolated target credentials and inspectable performance gates; run bounded real-data paired comparisons, then the complete regression suite and final operating documentation.
+Verification: All rolling/terminal/core checks passed. Three tracemalloc pairs have identical complete helper hashes; the 97.5% temporary-allocation reduction is not a whole-worker RSS claim. Owner-thread writes, worker count and model input lifetimes remain intact. The user explicitly selected bounded benchmarks for now; full-scale speed and capacity proof remain outside the current measured acceptance.
 
 ### Checkpoint 2026-11-19T17:57:11Z | spec021-equity-refresh
 

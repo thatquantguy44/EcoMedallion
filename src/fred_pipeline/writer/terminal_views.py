@@ -1683,10 +1683,10 @@ def compute_inflation_explorer(
 ROLLING_WINDOWS = (1, 5, 10, 21, 63, 126, 252)
 
 
-def _rolling_window_rows(
+def _iter_rolling_window_rows(
     series: list[tuple[date, float]],
     windows: tuple[int, ...] = ROLLING_WINDOWS,
-) -> list[dict[str, Any]]:
+) -> Iterator[dict[str, Any]]:
     """Per observation × window: trailing change, percent change, and rolling
     z-score, computed with prefix sums (O(n × windows), not O(n × w)).
 
@@ -1707,7 +1707,6 @@ def _rolling_window_rows(
         s[i + 1] = s[i] + v
         s2[i + 1] = s2[i] + v * v
 
-    out: list[dict[str, Any]] = []
     for i in range(n):
         d, v = series[i]
         for w in windows:
@@ -1717,17 +1716,22 @@ def _rolling_window_rows(
             mean = (s[i + 1] - s[i + 1 - w]) / w
             var = max((s2[i + 1] - s2[i + 1 - w]) / w - mean * mean, 0.0)
             std = var**0.5
-            out.append(
-                {
-                    "observation_date": d.isoformat(),
-                    "window": w,
-                    "value": v,
-                    "change": v - base,
-                    "pct_change": ((v - base) / base) if base != 0 else None,
-                    "zscore": ((v - mean) / std) if std > 1e-12 else None,
-                }
-            )
-    return out
+            yield {
+                "observation_date": d.isoformat(),
+                "window": w,
+                "value": v,
+                "change": v - base,
+                "pct_change": ((v - base) / base) if base != 0 else None,
+                "zscore": ((v - mean) / std) if std > 1e-12 else None,
+            }
+
+
+def _rolling_window_rows(
+    series: list[tuple[date, float]],
+    windows: tuple[int, ...] = ROLLING_WINDOWS,
+) -> list[dict[str, Any]]:
+    """Compatibility list API; Gold consumers iterate without this extra list."""
+    return list(_iter_rolling_window_rows(series, windows))
 
 
 def compute_curve_spread_rolling(
@@ -1752,7 +1756,7 @@ def compute_curve_spread_rolling(
     out: list[dict[str, Any]] = []
     for name in sorted(by_name):
         series = sorted(by_name[name], key=lambda t: t[0])
-        for row in _rolling_window_rows(series, windows):
+        for row in _iter_rolling_window_rows(series, windows):
             out.append({"spread_name": name, **row})
     return out
 
@@ -1778,7 +1782,7 @@ def compute_credit_spread_rolling(
         if not series:
             continue
         bps = [(d, v * 100.0) for d, v in series]
-        for row in _rolling_window_rows(bps, windows):
+        for row in _iter_rolling_window_rows(bps, windows):
             out.append(
                 {
                     "instrument": cd.instrument,
@@ -1815,7 +1819,7 @@ def compute_treasury_curve_rolling(
         series = by_series.get(t.series_id)
         if not series:
             continue
-        for row in _rolling_window_rows(series, windows):
+        for row in _iter_rolling_window_rows(series, windows):
             out.append(
                 {
                     "tenor_label": t.label,

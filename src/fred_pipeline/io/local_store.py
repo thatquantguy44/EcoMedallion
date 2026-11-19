@@ -2799,15 +2799,16 @@ class LocalWarehouse:
             }
         )
 
-        dash = computed["dashboard"]
+        dash = computed.pop("dashboard")
         self.conn.execute("DELETE FROM gold_macro_indicator_dashboard")
         self._insert("gold_macro_indicator_dashboard", dash["dashboard"])
         self.conn.execute("DELETE FROM gold_macro_indicator_sparkline")
         self._insert("gold_macro_indicator_sparkline", dash["sparkline"])
         self.conn.execute("DELETE FROM gold_macro_category_summary")
         self._insert("gold_macro_category_summary", dash["category_summary"])
+        del dash
 
-        curve = computed["curve"]
+        curve = computed.pop("curve")
         self.conn.execute("DELETE FROM gold_treasury_curve")
         self._insert("gold_treasury_curve", curve["curve"])
         self.conn.execute("DELETE FROM gold_treasury_curve_metrics")
@@ -2817,6 +2818,7 @@ class LocalWarehouse:
         ns_factor_rows = compute_yield_curve_ns_factors(curve["curve"])
         self.conn.execute("DELETE FROM gold_yield_curve_ns_factors")
         self._insert("gold_yield_curve_ns_factors", ns_factor_rows)
+        del curve
 
         # spec003 Phase 3: the first table restated per-entity instead of
         # fully rebuilt every run -- main-thread-only (checkpoint I/O), so
@@ -2828,13 +2830,13 @@ class LocalWarehouse:
 
         self.conn.execute("DELETE FROM gold_spread_inversion_episode")
         self._insert(
-            "gold_spread_inversion_episode", computed["spread_inversion_episode"]
+            "gold_spread_inversion_episode", computed.pop("spread_inversion_episode")
         )
 
         # Phase 4 rates complex: BMRK benchmark board, FUND funding tape +
         # stress gauge, CRDT credit spreads (configs under config/).
         self.conn.execute("DELETE FROM gold_benchmark_rate_board")
-        self._insert("gold_benchmark_rate_board", computed["benchmark_rate_board"])
+        self._insert("gold_benchmark_rate_board", computed.pop("benchmark_rate_board"))
         # spec003 Phase 3: third incremental table (tape), plus its always-
         # full-recompute cross-sectional companion (stress) -- see
         # _build_funding_stress_daily's docstring for why stress isn't
@@ -2846,7 +2848,7 @@ class LocalWarehouse:
             self._build_funding_stress_daily
         )(funding_cfg)
         self.conn.execute("DELETE FROM gold_mmkt_rate_snapshot")
-        self._insert("gold_mmkt_rate_snapshot", computed["mmkt_rate_snapshot"])
+        self._insert("gold_mmkt_rate_snapshot", computed.pop("mmkt_rate_snapshot"))
 
         # spec003 Phase 3: second incremental table, same per-entity pattern
         # as gold_curve_spread_daily above. Unlike that table, downstream
@@ -2861,24 +2863,29 @@ class LocalWarehouse:
         credit_rows = self._read("gold_credit_spread_daily")
 
         # Phase 2 Inflation Explorer (config/inflation_items.yml).
-        inflation = computed["inflation"]
+        inflation = computed.pop("inflation")
         self.conn.execute("DELETE FROM gold_inflation_explorer")
         self._insert("gold_inflation_explorer", inflation["explorer"])
         self.conn.execute("DELETE FROM gold_inflation_contribution")
         self._insert("gold_inflation_contribution", inflation["contribution"])
+        del inflation
 
         # Rolling-window stats companions (windows 1/5/10/21/63/126/252 obs)
         # for the spread, credit, and curve daily tables.
         self.conn.execute("DELETE FROM gold_curve_spread_rolling")
-        self._insert("gold_curve_spread_rolling", computed["curve_spread_rolling"])
+        self._insert("gold_curve_spread_rolling", computed.pop("curve_spread_rolling"))
         self.conn.execute("DELETE FROM gold_credit_spread_rolling")
-        self._insert("gold_credit_spread_rolling", computed["credit_spread_rolling"])
+        self._insert(
+            "gold_credit_spread_rolling", computed.pop("credit_spread_rolling")
+        )
         self.conn.execute("DELETE FROM gold_treasury_curve_rolling")
-        self._insert("gold_treasury_curve_rolling", computed["treasury_curve_rolling"])
+        self._insert(
+            "gold_treasury_curve_rolling", computed.pop("treasury_curve_rolling")
+        )
 
         # Phase 5: regime playbook + statistical lab (config/regime.yml,
         # config/stats_pairs.yml).
-        regime_rows = computed["macro_regime_daily"]
+        regime_rows = computed.pop("macro_regime_daily")
         self.conn.execute("DELETE FROM gold_macro_regime_daily")
         self._insert("gold_macro_regime_daily", regime_rows)
 
@@ -2898,27 +2905,29 @@ class LocalWarehouse:
         )
 
         self.conn.execute("DELETE FROM gold_series_lead_lag")
-        self._insert("gold_series_lead_lag", computed["series_lead_lag"])
+        self._insert("gold_series_lead_lag", computed.pop("series_lead_lag"))
         self.conn.execute("DELETE FROM gold_series_structural_breaks")
         self._insert(
-            "gold_series_structural_breaks", computed["series_structural_breaks"]
+            "gold_series_structural_breaks", computed.pop("series_structural_breaks")
         )
 
         # docs/handoffs/terminal_phase0_gaps.md item 3: FOMC rate
         # probabilities (config/fomc.yml) — option A, no CME connector;
         # derived from already-ingested FRED short-rate/target series.
-        fomc = computed["fomc"]
+        fomc = computed.pop("fomc")
         self.conn.execute("DELETE FROM gold_fomc_probability")
         self._insert("gold_fomc_probability", fomc["probability"])
         self.conn.execute("DELETE FROM gold_fomc_meeting_path")
         self._insert("gold_fomc_meeting_path", fomc["meeting_path"])
+        del fomc
 
         # Phase 6: global inflation / policy rates + the Power BI catalog
         # (config/global_series.yml; catalog from global_views.POWERBI_CATALOG).
         self.conn.execute("DELETE FROM gold_global_inflation")
-        self._insert("gold_global_inflation", computed["global_inflation"])
+        self._insert("gold_global_inflation", computed.pop("global_inflation"))
         self.conn.execute("DELETE FROM gold_global_policy_rates")
-        self._insert("gold_global_policy_rates", computed["global_policy_rates"])
+        self._insert("gold_global_policy_rates", computed.pop("global_policy_rates"))
+        del computed
         self.conn.execute("DELETE FROM gold_powerbi_catalog")
         self._insert("gold_powerbi_catalog", powerbi_catalog_rows())
 

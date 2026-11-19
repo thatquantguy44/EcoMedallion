@@ -79,3 +79,32 @@ and missing/incompatible progress still read complete histories. Tests on both
 adapters verify bounded append reads, dividend values, full-build equality and
 full-history recovery after an old dividend revision. Existing dependency and
 rollback tests also pass; 66 focused equity/dependency checks completed.
+
+## Rolling helper allocation and terminal lifetimes
+
+The rolling helper now has an internal iterator. Its public list API remains
+compatible, and all three rolling consumers use the iterator directly. Prefix
+sums, operation order, observation windows, ties and date order are unchanged.
+A frozen 1,338-row legacy hash covers fractional/negative/zero/tied values;
+existing terminal math and core-output regressions pass too.
+
+Three alternating tracemalloc pairs consume the same 20,000-point input with
+seven windows, producing 139,522 rows. Every field hashes identically for both
+paths in all pairs. Input construction is outside tracing; no output rows are
+retained by the sink.
+
+| Temporary helper Python allocation peak | Every pair, bytes | MiB |
+| --- | ---: | ---: |
+| List API | 57,384,786 | 54.73 |
+| Iterator | 1,456,058 | 1.39 |
+
+This removes about 97.5% of this helper's temporary allocation. Final consumer
+outputs still exist, so these numbers are not whole-worker RSS savings.
+Protected probe/results: `data/benchmarks/spec021_rolling/{probe.py,results.json}`;
+run with `python data/benchmarks/spec021_rolling/probe.py`.
+
+The Gold owner consumes terminal results with `pop` and releases local aliases
+after their last write. Only model inputs with later consumers remain live.
+A weak-reference regression observes real Gold execution and checks that
+consumed terminal result lists are gone before raw equity reads. The parallel
+executor, worker cap, write order and transaction boundaries are unchanged.

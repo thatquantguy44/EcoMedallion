@@ -9,9 +9,9 @@ Contract: [Spec 021](../specs/spec021/README.md). Project ordering:
   verify bounded owner-thread writes, rollback/retry and paired timing.
 - [x] Equity replacement: reproduce repeated scans, batch affected tickers,
   verify untouched entities, revisions, rollback and reference parity.
-- [ ] Rolling memory: lazy internal rows with legacy list compatibility;
+- [x] Rolling memory: lazy internal rows with legacy list compatibility;
   verify frozen/reference outputs and allocation costs.
-- [ ] Terminal lifetime: release results after last use without changing
+- [x] Terminal lifetime: release results after last use without changing
   computation concurrency or warehouse-thread ownership.
 - [ ] Benchmark/gates: reproducible wider cohorts and isolated target,
   capacity checks, repeated all-output comparisons and before/after evidence.
