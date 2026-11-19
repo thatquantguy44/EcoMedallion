@@ -7,17 +7,18 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Completed the approved PostgreSQL Gold throughput slices: sanitized rebuild diagnostics, native bounded COPY, batched equity replacement/append reads, lazy rolling rows, earlier result release, guarded calendar reuse and a measured 16-series core memory bound. Added reproducible bounded comparison gates, operator guidance and PR #117.
-Stopping point: Implementation and user-approved bounded verification are complete on perf/postgres-gold-throughput; PR #117 is open and unmerged. Three tuned pairs match all 59 Gold tables in every workload. Median reductions are 52.5% unchanged, 51.0% append, 35.7% revision and 19.0% worker peak RSS; full time is approximately flat. The combined 50% routine gate remains false because revision misses target; production-volume performance remains unverified.
+Work performed: Published the complete bounded Gold implementation and evidence in PR #117, verified clean synchronization and all disposable database cleanup, then diagnosed the immediate hosted CI failures through the job annotation.
+Stopping point: PR #117 is open and unmerged; all local verification is complete. Hosted CI did not start because GitHub reports failed account payments or an insufficient spending limit. No runner steps executed, so Windows/hosted checks remain unverified. Bounded revision timing still misses 50%; production-volume performance remains unverified.
 Highest priority: Review bounded Gold throughput changes and remaining performance targets
-Next pickup: Review PR #117 and its CI, preserve the documented unmet revision target, and profile historical revision work before claiming 50% improvement in every routine workload. Obtain enough scratch/target capacity for representative production-scale acceptance; continue backend dataset readiness repairs without weakening policy.
-Verification: Complete local suite: 2,286 passed, one optional PySpark skip and 18 pre-existing backfill warnings. Optional PostgreSQL/Dagster checks used owned disposable databases. All 59 Gold counts/hashes match across five workloads in three alternating pairs on 49 IDs and 452,573 Silver rows. Lint/format, dependency consistency, 12 new relative links, credential canaries, handoff history and benchmark cleanup pass. Root worker.env remains ignored with mode 0600; no new numbered duplicates. Source capture was read-only; no provider request, live schema migration, schedule edit or worker restart. Windows CI is separate from local verification.
+Next pickup: Resolve the GitHub Actions account billing/spending-limit block and rerun PR #117 CI, then review the implementation and remaining historical revision/full-scale performance targets. Preserve dataset readiness thresholds and continue the separately tracked source-quality repairs.
+Verification: Local suite: 2,286 passed, one optional PySpark skip and 18 existing warnings. Three tuned pairs match all 59 Gold tables across all five workloads, with 52.5% unchanged, 51.0% append, 35.7% revision and 19.0% worker RSS reductions; full time approximately flat. All lint/format/dependency/link/credential/handoff checks pass and owned benchmark/test databases are removed. GitHub job metadata has empty runner/steps; its failure annotation explicitly names account payments/spending limit. No code change or billing modification was made to address this external block.
 
 ## Next up
 
 1. Review bounded Gold throughput changes and remaining performance targets
-   Review PR #117 and CI. Historical revisions miss the proposed 50% target;
-   representative full-scale timing/RSS still needs sufficient target capacity.
+   Resolve the GitHub Actions billing/spending-limit execution block and rerun
+   PR #117 CI. Revision throughput and representative full-scale timing/RSS
+   still need the documented acceptance work and suitable target capacity.
 2. Resolve backend dataset readiness failures
    Repair stale benchmark/research groups, factors ending in 2023 and empty
    staleness metadata. Preserve readiness thresholds and stopped ECB schedules.
@@ -30,31 +31,35 @@ Verification: Complete local suite: 2,286 passed, one optional PySpark skip and 
 <!-- handoff-context:start -->
 {
   "changed_paths": [
-    "README.md",
-    "docs/benchmarking.md",
     "docs/handoff.md",
     "specs/spec021/results.md",
-    "tasks/plan.md",
-    "tasks/postgres_gold_throughput.md",
-    "tasks/todo.md"
+    "tasks/postgres_gold_throughput.md"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "f99ade98daf9a101718fe2d1662cc2b05f477c51",
-  "project_digest": "c64d48cbca075c8d884cc5e2d9525a8e5a7840232943f1e2a9c1dae12833ef54",
+  "prior_head": "85d46dec3e54b18ad0fe5b3fd55a2cf28594ee76",
+  "project_digest": "63bfc593ae33aff3a8afb9d11ee64d4f62c6de9020b1e24eb9b0ce4be9027089",
   "recent_commits": [
+    "85d46dec3e54b18ad0fe5b3fd55a2cf28594ee76 docs: record bounded Gold performance results and acceptance limits",
     "f99ade98daf9a101718fe2d1662cc2b05f477c51 perf: bound live core batches after measured RSS regression",
     "5ed1a6e3a18a8297ffce2d9212533fdc3a3802ac perf: reuse validated calendars and append new dates",
     "2e7f60522ab7e21c393b87ce85e2ccbb5dc12b03 perf: add reproducible Gold cohorts and comparison gates",
-    "8f6ebef8dea85f684d765c36267fdfd3180ef587 perf: stream rolling rows and release consumed Gold results",
-    "0aa6ecb5537f33d0b47bc0e0b836d6c6af34b6b5 perf: batch equity refreshes and bound append history reads"
+    "8f6ebef8dea85f684d765c36267fdfd3180ef587 perf: stream rolling rows and release consumed Gold results"
   ],
-  "reviewed_digest": "7accdb44b802095df023efd39dcb1cedc13073906081550d538f34b598144cc3",
+  "reviewed_digest": "faa81d35d5154773d3b3aa7cf9277039370f71c3cb7c9137a60fce2232d6d071",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-19T20:11:25Z | spec021-hosted-ci-block
+
+Work performed: Published the complete bounded Gold implementation and evidence in PR #117, verified clean synchronization and all disposable database cleanup, then diagnosed the immediate hosted CI failures through the job annotation.
+Stopping point: PR #117 is open and unmerged; all local verification is complete. Hosted CI did not start because GitHub reports failed account payments or an insufficient spending limit. No runner steps executed, so Windows/hosted checks remain unverified. Bounded revision timing still misses 50%; production-volume performance remains unverified.
+Highest priority: Review bounded Gold throughput changes and remaining performance targets
+Next pickup: Resolve the GitHub Actions account billing/spending-limit block and rerun PR #117 CI, then review the implementation and remaining historical revision/full-scale performance targets. Preserve dataset readiness thresholds and continue the separately tracked source-quality repairs.
+Verification: Local suite: 2,286 passed, one optional PySpark skip and 18 existing warnings. Three tuned pairs match all 59 Gold tables across all five workloads, with 52.5% unchanged, 51.0% append, 35.7% revision and 19.0% worker RSS reductions; full time approximately flat. All lint/format/dependency/link/credential/handoff checks pass and owned benchmark/test databases are removed. GitHub job metadata has empty runner/steps; its failure annotation explicitly names account payments/spending limit. No code change or billing modification was made to address this external block.
 
 ### Checkpoint 2026-11-19T20:09:41Z | spec021-bounded-delivery
 

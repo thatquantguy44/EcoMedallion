@@ -296,3 +296,8 @@ checks pass. The real root `worker.env` remains ignored with mode 0600. Remote
 main still matches the measured baseline. Windows CI and representative full-scale
 performance remain outside local verification. The revision timing gate remains
 unmet, as recorded above; passing correctness checks do not override it.
+
+
+### Hosted CI execution block
+
+GitHub Actions did not execute: all hosted jobs have no runner steps. The PostgreSQL job annotation reports failed account payments or an insufficient spending limit. Resolve repository/account Billing and plans, then rerun CI; this is an external execution block, not a test result. Windows and hosted CI remain unverified.

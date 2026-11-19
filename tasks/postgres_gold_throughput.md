@@ -32,8 +32,10 @@ Source: 98.48 GiB; local free capacity: approximately 33 GiB. Full-scale proof
 needs a suitable target; implementation and bounded real-data checks are verified.
 The 50% production-volume speed target remains unproven until measured.
 
-Remaining production performance acceptance:
+Remaining hosted verification and production performance acceptance:
 
+- [ ] Resolve the GitHub Actions account billing/spending-limit block and rerun
+  hosted CI, including Windows native imports. No hosted job reached a test step.
 - [ ] Improve historical revision throughput to the proposed 50% target.
 - [ ] Verify representative production-volume latency and memory on a target
   with enough capacity; bounded evidence does not establish that result.
