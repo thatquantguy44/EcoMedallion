@@ -89,7 +89,66 @@ the old 45-second six-series example was illustrative and came from a harness
 that read timings from a nonexistent audit table. Re-measure with this script
 before asserting speedups or setting performance gates.
 
-## Validation
+## PostgreSQL Gold throughput comparisons (Spec 021)
+
+The [Spec 021 contract](../specs/spec021/README.md) and
+[results](../specs/spec021/results.md) separate component evidence from complete
+Gold comparisons. Use an idle benchmark host and sufficient physical database
+scratch storage; do not run the test suite concurrently with timing trials.
+
+The established cohort is the default. A JSON list can select a wider bounded
+cohort, up to 256 unique IDs and 1,000,000 source Silver rows. Include `DGS10`,
+the deterministic append/revision anchor. These are safety limits, not a
+full-warehouse mode. The eight-GiB local free-space minimum is an artifact/scratch
+floor, not a guarantee that every allowed cohort fits the database volume.
+Plan source, seed, one worker clone, indexes, WAL and temporary space separately.
+
+```bash
+python scripts/benchmark_postgres_gold.py \
+  --baseline-ref <baseline-commit> --candidate-ref <candidate-commit> \
+  --as-of YYYY-MM-DD --repeats 3 \
+  --output-dir data/benchmarks/gold-throughput
+
+# Optional: a JSON list of complete series histories and a separately configured
+# disposable PostgreSQL target. Both connections remain in protected settings.
+python scripts/benchmark_postgres_gold.py \
+  --baseline-ref <baseline-commit> --candidate-ref <candidate-commit> \
+  --series-file data/benchmarks/cohort.json \
+  --target-dsn-env FRED_BENCHMARK_TARGET_DSN \
+  --as-of YYYY-MM-DD --repeats 3 \
+  --output-dir data/benchmarks/gold-throughput-wider
+```
+
+Create the cohort file locally and keep private selections untracked. Source
+defaults to the development warehouse; `FRED_BENCHMARK_SOURCE_DSN` can select a
+dedicated source identity with SELECT on Silver and metadata. Capture is always
+read-only/repeatable-read. Target defaults to development PostgreSQL or the
+named environment variable. Its role needs CREATE DATABASE and DDL/write access
+inside the tool's UUID-owned databases. The live source is never initialized or
+written. Only databases created by this invocation can be cloned/dropped.
+
+Each revision uses the same frozen seed. The legacy `upgrade` workload name now
+means a genuine checkpoint bootstrap: worker progress/watermarks are cleared
+before its first build, with Gold data preserved. Subsequent workloads are
+unchanged, append, historical revision and forced full. This protocol differs
+from old populated-seed runs; do not compare historical timings as new controls.
+The manifest records requested IDs, captured per-series row counts and source
+snapshot. Every paired workload must have equal complete Gold counts/hashes.
+
+`results.json` includes medians/ranges, worker peak RSS, sampled core rebuild/
+resume reasons and a `performance_gate`. By default it reports whether at least
+three pairs achieve 50% less time in each routine workload, with at most 10%
+full-build and worker-RSS regression. These are cohort gates; production-volume
+acceptance is separate. `--target-reduction-percent` and
+`--max-regression-percent` select reviewed budgets. Add
+`--require-performance-targets` to fail when targets are unmet; the results are
+saved and owned databases cleaned up before that failure. Output mismatches
+always fail. One-repeat smoke checks never certify performance targets.
+
+Current physical capacity does not support a full isolated warehouse comparison;
+the user selected bounded benchmarks. No full-scale speed guarantee is claimed.
+
+## Benchmark smoke tests
 
 The fixture smoke tests are in `tests/test_benchmark_pipeline.py`. Run them with:
 

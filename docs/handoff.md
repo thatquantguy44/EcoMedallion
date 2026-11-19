@@ -7,11 +7,11 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Implemented lazy rolling helper rows and early release of persisted terminal results, preserving legacy list APIs, exact prefix arithmetic, transaction order and existing concurrency.
-Stopping point: Rolling, terminal and core checks pass, including a frozen legacy hash, an allocation budget and weak-reference lifetime verification during real Gold execution. Three separate allocation pairs match every one of 139,522 helper rows and reduce traced temporary peaks from 54.73 MiB to 1.39 MiB.
+Work performed: Extended the Gold comparison harness with reproducible bounded cohorts, captured row inventories, protected separate target/source settings, true checkpoint bootstrap and fail-closed output/timing/RSS gates; added PostgreSQL CI selections and operator guidance.
+Stopping point: Eleven harness/gate/PostgreSQL checks pass. All optimization slices are implemented; the next step is three paired bounded real-data comparisons of all Gold outputs, followed by the complete suite and final evidence.
 Highest priority: Complete measured PostgreSQL Gold throughput work
-Next pickup: Extend the PostgreSQL comparison harness for reproducible wider cohorts, optional isolated target credentials and inspectable performance gates; run bounded real-data paired comparisons, then the complete regression suite and final operating documentation.
-Verification: All rolling/terminal/core checks passed. Three tracemalloc pairs have identical complete helper hashes; the 97.5% temporary-allocation reduction is not a whole-worker RSS claim. Owner-thread writes, worker count and model input lifetimes remain intact. The user explicitly selected bounded benchmarks for now; full-scale speed and capacity proof remain outside the current measured acceptance.
+Next pickup: Capture the approved bounded real-data cohort, compare merged baseline against this branch for all five workloads in three alternating pairs, inspect timing/RSS targets honestly, then run the full regression suite and ship the reviewed branch.
+Verification: Eleven comparison tests pass, including malformed/incomplete evidence, required repeats, protected target settings, read-only selected complete histories, row-limit rejection before copying, related ticker metadata and progress-only bootstrap reset. Source-copy safeguards cap declared cohorts at 256 IDs and one million Silver rows; the existing eight-GiB physical scratch minimum remains a floor, not full-scale capacity proof. The user selected bounded benchmarks; no production-volume claim is made.
 
 ## Next up
 
@@ -30,30 +30,38 @@ Verification: All rolling/terminal/core checks passed. Three tracemalloc pairs h
 <!-- handoff-context:start -->
 {
   "changed_paths": [
+    ".github/workflows/ci.yml",
+    "docs/benchmarking.md",
     "docs/handoff.md",
-    "specs/spec021/results.md",
-    "src/fred_pipeline/io/local_store.py",
-    "src/fred_pipeline/writer/terminal_views.py",
-    "tasks/postgres_gold_throughput.md",
-    "tests/test_terminal_streaming.py"
+    "scripts/benchmark_postgres_gold.py",
+    "tests/test_gold_benchmark_gates.py",
+    "tests/test_postgres_benchmark.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "0aa6ecb5537f33d0b47bc0e0b836d6c6af34b6b5",
-  "project_digest": "b273db577a93b8685173a9f62a4ddae6e0f12eb53f77c5294adf73b4d5278833",
+  "prior_head": "8f6ebef8dea85f684d765c36267fdfd3180ef587",
+  "project_digest": "051877206ae8076d99faefbdc080edf75788e5e6a5e2cbf9df51a6186a953a24",
   "recent_commits": [
+    "8f6ebef8dea85f684d765c36267fdfd3180ef587 perf: stream rolling rows and release consumed Gold results",
     "0aa6ecb5537f33d0b47bc0e0b836d6c6af34b6b5 perf: batch equity refreshes and bound append history reads",
     "e59681421fb4c1722458b7f33fd9bb0586c5280a perf: stream columnar frames into PostgreSQL COPY",
     "37b5b6ebb053ee6b896b76bcdc7fc5ec60d0ec5a perf: explain Gold rebuild and resume decisions",
-    "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)",
-    "c3d499f1d016355e649f9920929f96bb3915d91d chore: move worker environment and example to project root (#114)"
+    "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)"
   ],
-  "reviewed_digest": "41540b5bdf37c082886ee6d8d03d8932f1bb4e5f4d369933585f7b147f661800",
+  "reviewed_digest": "d9726c0bb403de1a017fbe86606eb50d20ad450034205dbf85f847022694e2db",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-19T18:15:53Z | spec021-benchmark-gates
+
+Work performed: Extended the Gold comparison harness with reproducible bounded cohorts, captured row inventories, protected separate target/source settings, true checkpoint bootstrap and fail-closed output/timing/RSS gates; added PostgreSQL CI selections and operator guidance.
+Stopping point: Eleven harness/gate/PostgreSQL checks pass. All optimization slices are implemented; the next step is three paired bounded real-data comparisons of all Gold outputs, followed by the complete suite and final evidence.
+Highest priority: Complete measured PostgreSQL Gold throughput work
+Next pickup: Capture the approved bounded real-data cohort, compare merged baseline against this branch for all five workloads in three alternating pairs, inspect timing/RSS targets honestly, then run the full regression suite and ship the reviewed branch.
+Verification: Eleven comparison tests pass, including malformed/incomplete evidence, required repeats, protected target settings, read-only selected complete histories, row-limit rejection before copying, related ticker metadata and progress-only bootstrap reset. Source-copy safeguards cap declared cohorts at 256 IDs and one million Silver rows; the existing eight-GiB physical scratch minimum remains a floor, not full-scale capacity proof. The user selected bounded benchmarks; no production-volume claim is made.
 
 ### Checkpoint 2026-11-19T18:03:15Z | spec021-rolling-memory
 

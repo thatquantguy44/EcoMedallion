@@ -1,5 +1,7 @@
 """The real-data benchmark must own its targets and preserve its source."""
 
+# ruff: noqa: F811 - pytest injects the imported PostgreSQL fixture.
+
 import pytest
 
 from fred_pipeline.io.postgres_store import PostgresWarehouse
@@ -59,12 +61,26 @@ def test_snapshot_copies_selected_complete_histories_without_source_changes(
                 _silver_row("Y", "2024-01-01", "", 3.0, 1),
             ]
         )
+        source.conn.execute(
+            "INSERT INTO meta_fred_series(series_id,title) VALUES ('AAPL','Apple')"
+        )
+        source.conn.commit()
         before = source.query(
             "SELECT * FROM silver_fred_observation ORDER BY series_id, realtime_start"
         )
         name = owned.create("copy")
         target = PostgresWarehouse(_config(), dsn=owned.dsn(name))
-        report = benchmark.copy_snapshot(postgres_dsn, owned.dsn(name), ["X"])
+        with pytest.raises(ValueError, match="row limit"):
+            benchmark.copy_snapshot(postgres_dsn, owned.dsn(name), ["X"], max_rows=1)
+        assert target.query("SELECT COUNT(*) AS n FROM silver_fred_observation") == [
+            {"n": 0}
+        ]
+        report = benchmark.copy_snapshot(
+            postgres_dsn, owned.dsn(name), ["X", "AAPL:close"]
+        )
+        assert target.query(
+            "SELECT title FROM meta_fred_series WHERE series_id='AAPL'"
+        ) == [{"title": "Apple"}]
         assert report["silver.fred_observation"] == 2
         assert (
             source.query(
@@ -85,3 +101,18 @@ def test_snapshot_copies_selected_complete_histories_without_source_changes(
             target.close()
         source.close()
         owned.close()
+
+
+def test_bootstrap_reset_clears_only_progress_not_gold_data(postgres_dsn, benchmark):
+    wh = PostgresWarehouse(_config(), dsn=postgres_dsn)
+    try:
+        wh.merge_silver([_silver_row("DGS10", "2024-01-01", "", 4.0, 1)])
+        wh.build_gold()
+        before = benchmark.output_hashes(wh._pg_conn)
+        assert wh._load_checkpoints("gold_core_features")
+        benchmark.reset_bootstrap_progress(wh)
+        assert not wh._load_checkpoints("gold_core_features")
+        assert not wh._get_build_watermark()
+        assert benchmark.output_hashes(wh._pg_conn) == before
+    finally:
+        wh.close()
