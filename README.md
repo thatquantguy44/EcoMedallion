@@ -455,8 +455,10 @@ override is documented in the comparison guide. Calendars reuse validated unchan
 rule or range incompatibility retains the full rebuild. See the
 [measured evidence](specs/spec021/results.md) and
 [safe comparison commands](docs/benchmarking.md#postgresql-gold-throughput-comparisons-spec-021).
-Full-scale production timing remains unverified; the current scope uses bounded
-real-data comparisons and preserves all readiness gates.
+Three paired bounded comparisons match every Gold output and reduce median
+routine time by 52.5% unchanged, 51.0% append and 35.7% revision, with 19.0%
+lower worker peak memory. The 50% revision target remains unmet; full-scale
+production timing is unverified. All readiness gates are preserved.
 
 #### Connecting to the local Postgres warehouse
 

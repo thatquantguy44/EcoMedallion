@@ -1,6 +1,6 @@
 # Implementation Plan: Spec 013 Dagster Orchestration
 
-Active Spec 021: [PostgreSQL Gold throughput](../specs/spec021/README.md) on
+Verified bounded Spec 021 implementation (PR #117): [PostgreSQL Gold throughput](../specs/spec021/README.md) on
 `perf/postgres-gold-throughput`. Follow [the ordered checklist](postgres_gold_throughput.md):
 baseline/fallback diagnostics → equity replacement → bounded rolling/results
 memory → repeatable PostgreSQL comparisons and gates. Production-volume timing

@@ -21,10 +21,19 @@ Contract: [Spec 021](../specs/spec021/README.md). Project ordering:
   retain the measured 16-series bound with exact wider-batch reference equality.
   Reject smaller CSV blocks, which did not improve the control. Repeat gates
   against the newly committed candidate.
-- [ ] Benchmark/gates: reproducible wider cohorts and isolated target,
-  capacity checks, repeated all-output comparisons and before/after evidence.
-- [ ] Full suite, lint, runbook/results, checkpoints, push and PR.
+- [x] Benchmark/gates: reproducible wider cohorts and isolated target,
+  capacity checks, three tuned all-output pairs and before/after evidence.
+  Unchanged/append exceed 50%; revisions improve 35.7% and miss that target.
+  Worker peak RSS falls 19.0%; full time is approximately flat.
+- [x] Full suite, lint, runbook/results, checkpoints, push and PR #117.
+  Complete suite: 2,286 passed, one optional PySpark skip; 18 existing warnings.
 
 Source: 98.48 GiB; local free capacity: approximately 33 GiB. Full-scale proof
-needs a suitable target; implementation and bounded real-data checks continue.
+needs a suitable target; implementation and bounded real-data checks are verified.
 The 50% production-volume speed target remains unproven until measured.
+
+Remaining production performance acceptance:
+
+- [ ] Improve historical revision throughput to the proposed 50% target.
+- [ ] Verify representative production-volume latency and memory on a target
+  with enough capacity; bounded evidence does not establish that result.

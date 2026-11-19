@@ -221,3 +221,78 @@ CSV blocks were rejected; the native COPY implementation remains unchanged.
 Protected traces and code: `data/benchmarks/spec021_memory_trace/` and
 `data/benchmarks/spec021_memory/trace{,_worker}.py`. All owned databases were
 removed. A fresh committed-candidate three-pair comparison and full suite follow.
+
+
+## Final tuned candidate: three alternating pairs
+
+Frozen baseline `78e1ef4` versus candidate `f99ade9`, as of 2026-11-19.
+The capture again contains all 49 requested IDs, 452,573 Silver rows and 27
+metadata rows. Each pair uses one identical frozen seed. Every count and sorted
+SHA-256 hash matches across all 59 Gold data tables in all five workloads of
+all three pairs (15 workload comparisons). Forced full produces 5,130,897 rows.
+No test suite or attribution probe ran concurrently with these timed trials.
+
+| Workload | Baseline median (range), seconds | Tuned median (range), seconds | Median reduction |
+| --- | ---: | ---: | ---: |
+| Checkpoint bootstrap | 90.085 (89.333–94.590) | 91.220 (90.371–91.856) | -1.3% |
+| Unchanged | 6.610 (5.373–9.696) | 3.139 (2.988–3.690) | 52.5% |
+| Append | 6.791 (5.489–7.084) | 3.326 (3.145–3.855) | 51.0% |
+| Historical revision | 7.387 (6.211–9.387) | 4.747 (4.535–5.385) | 35.7% |
+| Forced full | 95.107 (93.109–96.860) | 94.339 (93.222–95.821) | 0.8% |
+
+| Worker peak RSS | Median MiB | Range MiB |
+| --- | ---: | ---: |
+| Baseline | 484.28 | 468.19–487.70 |
+| Candidate | 392.41 | 392.11–409.62 |
+
+The tuned candidate reduces median worker peak RSS by 19.0% and full-build
+time by 0.8%; both pass their 10% regression budgets. Unchanged and append pass
+the proposed 50% routine timing target. **Historical revision improves 35.7%,
+so the combined performance gate remains false.** No threshold was relaxed.
+The first baseline unchanged sample (9.696 seconds) is retained in the reported
+range; comparisons use medians of every trial, not selected best samples.
+
+These bounded results justify the implemented throughput and memory changes;
+they do not certify the production-volume target. Historical revision throughput
+and a full-capacity comparison remain follow-ups. The warehouse is approximately
+98.48 GiB and does not fit a safe local full clone within available scratch space.
+
+Protected manifest, per-worker reports, profiles and exact exported sources:
+`data/benchmarks/spec021_gold_tuned/`. The command is reproducible from the
+repository root after selecting the same protected source/target settings and
+recreating the local cohort list:
+
+```bash
+python scripts/benchmark_postgres_gold.py \
+  --baseline-ref 78e1ef4d5188d4ddc87a305a28d39b556fb02e4e \
+  --candidate-ref f99ade98daf9a101718fe2d1662cc2b05f477c51 \
+  --series-file data/benchmarks/spec021-cohort.json \
+  --as-of 2026-11-19 --repeats 3 \
+  --output-dir data/benchmarks/spec021-gold-reproduction
+```
+
+The local cohort extends the established 17 IDs with AAPL, MSFT, NVDA, AMZN,
+META, GOOGL, JPM and XOM, each with `adjClose`, `close`, `divCash`, `splitFactor`.
+Real source histories can evolve. The protected manifest records the capture
+inventory and snapshot ID; the temporary seed is removed during cleanup. Exact
+input replay later requires a retained source backup/snapshot. Credentials and
+source snapshots are not committed.
+All comparison databases were removed. The source capture was read-only and
+no provider request, live schema change, worker restart or schedule edit occurred.
+
+
+## Final regression and delivery verification
+
+The complete local suite passes: **2,286 passed, 1 skipped** in 209.16 seconds.
+The sole skip is optional PySpark, which is unavailable locally. Eighteen
+pre-existing `datetime.utcnow` deprecation warnings remain in backfill tests.
+The suite explicitly supplies a UUID-owned disposable PostgreSQL target for
+optional Dagster/ECB integration checks; ordinary PostgreSQL fixtures create
+and remove their own databases. No live warehouse test target is used.
+
+All 14 changed Python files pass Ruff lint and formatting; dependency consistency,
+12 new relative documentation links, credential canaries and benchmark cleanup
+checks pass. The real root `worker.env` remains ignored with mode 0600. Remote
+main still matches the measured baseline. Windows CI and representative full-scale
+performance remain outside local verification. The revision timing gate remains
+unmet, as recorded above; passing correctness checks do not override it.

@@ -7,17 +7,17 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Recorded the complete three-pair calendar-aware comparison and its rejected RSS/timing gate. Rejected smaller CSV blocks after a controlled probe, traced memory growth to live core batches, and reduced the default from 32 to 16 series while preserving the existing override and concurrency.
-Stopping point: All 59 Gold tables matched across all five workloads in all three 32-series pairs. That candidate missed append/revision timing targets and regressed peak RSS by 21.38%. A separate five-workload diagnostic pair with 16-series candidate batches matches all outputs and reduces peak from 481.06 to 418.28 MiB. The tuned candidate now passes 37 core checks and the PostgreSQL no-op/revision/extension/rollback check.
-Highest priority: Complete measured PostgreSQL Gold throughput work
-Next pickup: Freeze the tuned 16-series candidate, rerun three alternating bounded real-data pairs against merged main without instrumentation, inspect unchanged 50% timing and 10% full/RSS budgets, then run the complete suite, record actual evidence, push and open the PR.
-Verification: New Python/Polars regressions failed with the old default, pass with the 16-series bound, and preserve exact 32-series full-reference output. All controlled memory variants and diagnostic workloads match all Gold hashes; owned databases removed. Smaller CSV blocks did not improve the control and were not kept. Source warehouse and readiness policy remain unchanged; production-scale acceptance is still unverified.
+Work performed: Completed the approved PostgreSQL Gold throughput slices: sanitized rebuild diagnostics, native bounded COPY, batched equity replacement/append reads, lazy rolling rows, earlier result release, guarded calendar reuse and a measured 16-series core memory bound. Added reproducible bounded comparison gates, operator guidance and PR #117.
+Stopping point: Implementation and user-approved bounded verification are complete on perf/postgres-gold-throughput; PR #117 is open and unmerged. Three tuned pairs match all 59 Gold tables in every workload. Median reductions are 52.5% unchanged, 51.0% append, 35.7% revision and 19.0% worker peak RSS; full time is approximately flat. The combined 50% routine gate remains false because revision misses target; production-volume performance remains unverified.
+Highest priority: Review bounded Gold throughput changes and remaining performance targets
+Next pickup: Review PR #117 and its CI, preserve the documented unmet revision target, and profile historical revision work before claiming 50% improvement in every routine workload. Obtain enough scratch/target capacity for representative production-scale acceptance; continue backend dataset readiness repairs without weakening policy.
+Verification: Complete local suite: 2,286 passed, one optional PySpark skip and 18 pre-existing backfill warnings. Optional PostgreSQL/Dagster checks used owned disposable databases. All 59 Gold counts/hashes match across five workloads in three alternating pairs on 49 IDs and 452,573 Silver rows. Lint/format, dependency consistency, 12 new relative links, credential canaries, handoff history and benchmark cleanup pass. Root worker.env remains ignored with mode 0600; no new numbered duplicates. Source capture was read-only; no provider request, live schema migration, schedule edit or worker restart. Windows CI is separate from local verification.
 
 ## Next up
 
-1. Complete measured PostgreSQL Gold throughput work
-   Follow Spec 021 and its ordered checklist. Preserve output parity and live
-   warehouse isolation; do not claim the full-scale target from cohort timings.
+1. Review bounded Gold throughput changes and remaining performance targets
+   Review PR #117 and CI. Historical revisions miss the proposed 50% target;
+   representative full-scale timing/RSS still needs sufficient target capacity.
 2. Resolve backend dataset readiness failures
    Repair stale benchmark/research groups, factors ending in 2023 and empty
    staleness metadata. Preserve readiness thresholds and stopped ECB schedules.
@@ -33,30 +33,36 @@ Verification: New Python/Polars regressions failed with the old default, pass wi
     "README.md",
     "docs/benchmarking.md",
     "docs/handoff.md",
-    "specs/spec021/README.md",
     "specs/spec021/results.md",
-    "src/fred_pipeline/io/gold_core.py",
+    "tasks/plan.md",
     "tasks/postgres_gold_throughput.md",
-    "tests/test_gold_throughput.py",
-    "worker.env.example"
+    "tasks/todo.md"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "5ed1a6e3a18a8297ffce2d9212533fdc3a3802ac",
-  "project_digest": "8998cf1ecd89131a2dbb226a3ce385f30145f85475d726961b69de2cdf3c5d4d",
+  "prior_head": "f99ade98daf9a101718fe2d1662cc2b05f477c51",
+  "project_digest": "c64d48cbca075c8d884cc5e2d9525a8e5a7840232943f1e2a9c1dae12833ef54",
   "recent_commits": [
+    "f99ade98daf9a101718fe2d1662cc2b05f477c51 perf: bound live core batches after measured RSS regression",
     "5ed1a6e3a18a8297ffce2d9212533fdc3a3802ac perf: reuse validated calendars and append new dates",
     "2e7f60522ab7e21c393b87ce85e2ccbb5dc12b03 perf: add reproducible Gold cohorts and comparison gates",
     "8f6ebef8dea85f684d765c36267fdfd3180ef587 perf: stream rolling rows and release consumed Gold results",
-    "0aa6ecb5537f33d0b47bc0e0b836d6c6af34b6b5 perf: batch equity refreshes and bound append history reads",
-    "e59681421fb4c1722458b7f33fd9bb0586c5280a perf: stream columnar frames into PostgreSQL COPY"
+    "0aa6ecb5537f33d0b47bc0e0b836d6c6af34b6b5 perf: batch equity refreshes and bound append history reads"
   ],
-  "reviewed_digest": "9cee2477799de955e5b82f7a384a8a64bc08bc6957896ad7d84abd4302703be9",
+  "reviewed_digest": "7accdb44b802095df023efd39dcb1cedc13073906081550d538f34b598144cc3",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-19T20:09:41Z | spec021-bounded-delivery
+
+Work performed: Completed the approved PostgreSQL Gold throughput slices: sanitized rebuild diagnostics, native bounded COPY, batched equity replacement/append reads, lazy rolling rows, earlier result release, guarded calendar reuse and a measured 16-series core memory bound. Added reproducible bounded comparison gates, operator guidance and PR #117.
+Stopping point: Implementation and user-approved bounded verification are complete on perf/postgres-gold-throughput; PR #117 is open and unmerged. Three tuned pairs match all 59 Gold tables in every workload. Median reductions are 52.5% unchanged, 51.0% append, 35.7% revision and 19.0% worker peak RSS; full time is approximately flat. The combined 50% routine gate remains false because revision misses target; production-volume performance remains unverified.
+Highest priority: Review bounded Gold throughput changes and remaining performance targets
+Next pickup: Review PR #117 and its CI, preserve the documented unmet revision target, and profile historical revision work before claiming 50% improvement in every routine workload. Obtain enough scratch/target capacity for representative production-scale acceptance; continue backend dataset readiness repairs without weakening policy.
+Verification: Complete local suite: 2,286 passed, one optional PySpark skip and 18 pre-existing backfill warnings. Optional PostgreSQL/Dagster checks used owned disposable databases. All 59 Gold counts/hashes match across five workloads in three alternating pairs on 49 IDs and 452,573 Silver rows. Lint/format, dependency consistency, 12 new relative links, credential canaries, handoff history and benchmark cleanup pass. Root worker.env remains ignored with mode 0600; no new numbered duplicates. Source capture was read-only; no provider request, live schema migration, schedule edit or worker restart. Windows CI is separate from local verification.
 
 ### Checkpoint 2026-11-19T19:35:52Z | spec021-core-batch-memory
 

@@ -1,6 +1,6 @@
 # Spec 013 Task Checklist
 
-Active Spec 021: [PostgreSQL Gold throughput checklist](postgres_gold_throughput.md).
+Verified bounded Spec 021 implementation (PR #117): [PostgreSQL Gold throughput checklist](postgres_gold_throughput.md).
 
 Active Spec 020: [backend readiness and automation checklist](powerbi_backend_readiness.md).
 

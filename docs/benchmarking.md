@@ -164,6 +164,13 @@ reuse. Use `gold --full` after out-of-band data edits or local uncommitted rule
 changes. Calendar guards validate bounds, day uniqueness and cardinality; they
 do not certify arbitrary manual edits to calendar attributes.
 
+If a deployed release regresses, restore the prior reviewed code and its
+immutable revision, restart workers, then
+run `gold --full` through the normal supervised Gold entry point. This rebuilds
+progress and calendars from Silver; it requires no schema rollback. Failed Gold
+writes retain the existing atomic rollback behavior. Keep readiness and export
+publication gates enabled during recovery.
+
 ## Benchmark smoke tests
 
 The fixture smoke tests are in `tests/test_benchmark_pipeline.py`. Run them with:
