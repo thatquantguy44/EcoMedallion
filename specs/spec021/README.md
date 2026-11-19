@@ -25,6 +25,9 @@ baseline. Characterize existing Spec 018 incremental paths and COPY writes first
   append/revision/fallback counts using bounded, sanitized performance metadata.
 - Optimize repeated equity replacement scans without changing rebuilt tickers,
   untouched entities, output values or checkpoint behavior.
+- Serialize supported Polars scalar frames as bounded native CSV COPY blocks;
+  preserve exact float values, null/empty-string distinctions, boolean encoding,
+  fallback types, upserts and enclosing transaction behavior.
 - Remove intermediate rolling output lists while retaining the public list API
   and exact prefix-sum arithmetic, windows, ties and date order.
 - Drop terminal results after their last use; retain main-thread warehouse

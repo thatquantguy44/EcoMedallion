@@ -3,8 +3,10 @@
 Contract: [Spec 021](../specs/spec021/README.md). Project ordering:
 [master handoff](../docs/handoff.md).
 
-- [ ] Baseline/diagnostics: characterize incremental behavior, expose rebuild
+- [x] Baseline/diagnostics: characterize incremental behavior, expose rebuild
   and resume reasons, and verify sanitized counters with pytest.
+- [x] Columnar COPY: preserve scalar/CSV edge cases and row-adaptation fallbacks;
+  verify bounded owner-thread writes, rollback/retry and paired timing.
 - [ ] Equity replacement: reproduce repeated scans, batch affected tickers,
   verify untouched entities, revisions, rollback and reference parity.
 - [ ] Rolling memory: lazy internal rows with legacy list compatibility;

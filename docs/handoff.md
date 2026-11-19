@@ -7,11 +7,11 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Created perf/postgres-gold-throughput from latest remote main, specified the approved four performance slices and added explicit core checkpoint/rebuild/resume diagnostics without changing data computation.
-Stopping point: Diagnostic and existing core cases pass in Python and Polars modes. Columnar COPY, batched equity replacement, bounded rolling/results lifetimes and paired benchmark gates are the next implementation slices.
+Work performed: Implemented bounded native Polars CSV COPY for supported PostgreSQL frames, preserving exact scalar encodings, legacy fallback/upsert adaptation and owner-thread transaction behavior.
+Stopping point: Five new PostgreSQL COPY regressions and existing core Gold rollback/parity checks pass. Three paired one-million-row writes match every output hash; median write time is 1.3065 seconds for Python rows versus 0.6733 seconds for native CSV, retaining the slower first native trial.
 Highest priority: Complete measured PostgreSQL Gold throughput work
-Next pickup: Implement and verify columnar PostgreSQL frame COPY and batched equity replacement, then bounded rolling/results memory and reproducible cohort benchmarks. Source warehouse is 98.48 GiB against approximately 33 GiB free; full-scale proof needs another capacity target.
-Verification: Six new rebuild-reason cases and two append/revision diagnostic cases passed; the existing core incremental suite passed. New frame COPY regression reproduces Python row materialization and remains outside this commit. Live size inspection was read-only; no shared warehouse writes, API calls or schedule changes occurred. Earlier complete-suite evidence is carried forward; rerun after implementation.
+Next pickup: Batch repeated equity replacement scans, remove duplicate rolling materialization and release consumed terminal results; then extend benchmark cohorts/targets and run all-output comparisons and the final full suite.
+Verification: New COPY edge cases, float-bit parity, nulls, bounded batches, owner-thread writes, midstream failure/retry, fallback/upserts and existing PostgreSQL core Gold no-op/revision/extension/rollback pass. Component medians show 48.5% less write time, not a whole-Gold claim. Probe database was removed. Source is 98.48 GiB and local free space about 33 GiB; full-scale target remains unverified.
 
 ## Next up
 
@@ -32,29 +32,36 @@ Verification: Six new rebuild-reason cases and two append/revision diagnostic ca
   "changed_paths": [
     "docs/handoff.md",
     "specs/spec021/README.md",
-    "src/fred_pipeline/io/gold_core.py",
-    "tasks/plan.md",
+    "specs/spec021/results.md",
+    "src/fred_pipeline/io/postgres_store.py",
     "tasks/postgres_gold_throughput.md",
-    "tasks/todo.md",
-    "tests/test_gold_throughput.py"
+    "tests/test_postgres_frame_copy.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e",
-  "project_digest": "9208231bfcd12358ae891febaf5c78aa83417887b3a9cf786433427115a71798",
+  "prior_head": "37b5b6ebb053ee6b896b76bcdc7fc5ec60d0ec5a",
+  "project_digest": "acd50b3d5e226bbf6a2f85b088ae612462a85d047f1d7917dd1cfba77e0c0afc",
   "recent_commits": [
+    "37b5b6ebb053ee6b896b76bcdc7fc5ec60d0ec5a perf: explain Gold rebuild and resume decisions",
     "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)",
     "c3d499f1d016355e649f9920929f96bb3915d91d chore: move worker environment and example to project root (#114)",
     "76fad2984d4e87411714d2adc1248f4bff6611e0 Configure persistent Power BI destinations and dedicated read-only workers (#113)",
-    "fc72e2dffc6d5d555c2c5b387c88fd894d9110ef feat: export each Power BI report to configurable destinations (#112)",
-    "a748624ff21d02b8039c59f0ce35ae76c53a0021 fix: recover ECB releases in order and separate routine macro jobs (#111)"
+    "fc72e2dffc6d5d555c2c5b387c88fd894d9110ef feat: export each Power BI report to configurable destinations (#112)"
   ],
-  "reviewed_digest": "f25ca8af9a43fdd3f4ac0cab112096cbc8035d637fdd2d82d35cf2378bd1a73d",
+  "reviewed_digest": "9117c5db256932eb1b2e3f421b2c65aa162745cda238c70e060b27c5aaf937a0",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-19T17:51:47Z | spec021-columnar-copy
+
+Work performed: Implemented bounded native Polars CSV COPY for supported PostgreSQL frames, preserving exact scalar encodings, legacy fallback/upsert adaptation and owner-thread transaction behavior.
+Stopping point: Five new PostgreSQL COPY regressions and existing core Gold rollback/parity checks pass. Three paired one-million-row writes match every output hash; median write time is 1.3065 seconds for Python rows versus 0.6733 seconds for native CSV, retaining the slower first native trial.
+Highest priority: Complete measured PostgreSQL Gold throughput work
+Next pickup: Batch repeated equity replacement scans, remove duplicate rolling materialization and release consumed terminal results; then extend benchmark cohorts/targets and run all-output comparisons and the final full suite.
+Verification: New COPY edge cases, float-bit parity, nulls, bounded batches, owner-thread writes, midstream failure/retry, fallback/upserts and existing PostgreSQL core Gold no-op/revision/extension/rollback pass. Component medians show 48.5% less write time, not a whole-Gold claim. Probe database was removed. Source is 98.48 GiB and local free space about 33 GiB; full-scale target remains unverified.
 
 ### Checkpoint 2026-11-19T17:46:07Z | spec021-diagnostics
 
