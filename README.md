@@ -450,7 +450,8 @@ build initializes the new checkpoint; `gold --full` retains the recovery path.
 
 [Spec 021](specs/spec021/README.md) adds bounded columnar PostgreSQL COPY,
 batched equity replacement, trailing-year append reads and lower rolling/result
-memory. Calendars reuse validated unchanged ranges and append new dates; source,
+memory. Core batches default to 16 live series; the existing environment
+override is documented in the comparison guide. Calendars reuse validated unchanged ranges and append new dates; source,
 rule or range incompatibility retains the full rebuild. See the
 [measured evidence](specs/spec021/results.md) and
 [safe comparison commands](docs/benchmarking.md#postgresql-gold-throughput-comparisons-spec-021).

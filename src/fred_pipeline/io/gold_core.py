@@ -132,7 +132,7 @@ def refresh_features(warehouse, plan, *, mode, builders, series_ids, max_date):
     daily_tail = {} if plan.full else dict(plan.previous["daily_tail"])
     old_tail = dict(daily_tail)
     retreat = bool(previous_date and (not max_date or max_date < previous_date))
-    batch_size = max(1, int(os.environ.get("FRED_GOLD_SERIES_BATCH_SIZE", "32")))
+    batch_size = max(1, int(os.environ.get("FRED_GOLD_SERIES_BATCH_SIZE", "16")))
 
     with span("gold.core_features", reason=plan.reason) as measurement:
         measurement.count("series_count", len(changed))

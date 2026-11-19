@@ -148,5 +148,76 @@ append rollback/retry. Existing full calendar streaming/rollback and core tests
 also pass. Full-batch injection tests now explicitly request full rebuilds;
 new append failure tests cover the incremental path. Benchmark ref labels resolve
 to immutable commits so worker calendar keys identify the exported source.
-The final code must still complete three paired real-data comparisons and the
-full regression suite before final timing claims.
+The following repeated comparison records this candidate; final acceptance also
+requires the memory follow-up and complete regression suite.
+
+
+## Three-pair calendar-aware candidate: memory gate rejected
+
+Frozen baseline `78e1ef4` versus candidate `5ed1a6e`, as of 2026-11-19.
+Three alternating pairs share one read-only repeatable-read snapshot: all 49
+requested IDs, 452,573 Silver rows and 27 metadata rows. The full cohort produces
+5,130,897 Gold rows across 59 data tables. All table counts and sorted SHA-256
+hashes match in all five workloads of all three pairs. Bootstrap clears progress
+while retaining seed Gold data; it is not an unchanged populated-seed run.
+
+| Workload | Baseline median (range), seconds | Candidate median (range), seconds | Median reduction |
+| --- | ---: | ---: | ---: |
+| Checkpoint bootstrap | 91.590 (91.047–93.047) | 88.887 (84.230–89.259) | 3.0% |
+| Unchanged | 5.212 (5.193–5.388) | 2.481 (2.421–3.217) | 52.4% |
+| Append | 5.991 (4.983–6.103) | 3.229 (3.100–3.478) | 46.1% |
+| Historical revision | 7.584 (6.482–8.849) | 4.935 (4.616–4.966) | 34.9% |
+| Forced full | 91.781 (91.481–93.325) | 92.379 (91.693–92.665) | −0.7% |
+
+The 50% target passes only for unchanged work. Full-build regression is 0.65%,
+within the 10% budget. Median worker peak RSS increases 21.38%, exceeding its
+10% budget. **The combined performance gate fails.** Worker RSS includes output
+validation and excludes the PostgreSQL server; rolling-helper tracemalloc savings
+are not substituted for this measurement. This candidate is held for a memory
+attribution follow-up rather than accepted as a production performance result.
+
+Protected full evidence: `data/benchmarks/spec021_gold_final/results.json`,
+per-worker reports and exported source trees in that directory. All owned
+comparison databases were removed. These are bounded-cohort results; the
+production-volume 50% target remains unverified. No readiness threshold changed.
+
+
+### Memory attribution attempt: smaller CSV batches rejected
+
+One controlled full build per variant holds candidate computation and one
+captured source snapshot fixed, varying only frame serialization. All 59 output
+counts/hashes match. Stage-end process high-water measurements and complete
+probe code/results are protected under `data/benchmarks/spec021_memory/`.
+
+| Variant | Full build seconds | Worker peak MiB |
+| --- | ---: | ---: |
+| Legacy row serialization | 83.135 | 514.61 |
+| Native CSV, 32,768-row blocks | 83.161 | 511.08 |
+| Native CSV, 4,096-row blocks | 88.408 | 548.34 |
+
+Reducing the CSV block did not improve this control; no batch-size change is
+kept. These single-build attribution trials do not supersede the three-pair
+acceptance result and do not explain its repeated-workload RSS regression.
+The follow-up traces the complete five-workload sequence before choosing a fix.
+
+
+### Core series-batch follow-up
+
+A separate diagnostic pair traces process high-water growth through all five
+workloads. Baseline `78e1ef4` retains its 32-series default; candidate `5ed1a6e`
+uses the existing `FRED_GOLD_SERIES_BATCH_SIZE=16` override. The exported candidate
+code is unchanged; the protected wrapper records the candidate-only override.
+All 59 table counts/hashes match for every workload. Baseline peak is 481.06 MiB;
+candidate peak is 418.28 MiB, about 13.1% lower. Both peaks stay flat after their
+bootstrap core writes through the final full build. Full-build timing is 95.386
+versus 97.311 seconds in this instrumented pair; it is attribution evidence,
+not a replacement for three alternating acceptance pairs.
+
+The measured follow-up changes the default series bound from 32 to 16 while
+preserving the existing override and executor concurrency. Regression cases in
+Python and Polars first reproduce the larger live builder input, then require
+the smaller bound and exact equality against a 32-series full reference. Smaller
+CSV blocks were rejected; the native COPY implementation remains unchanged.
+Protected traces and code: `data/benchmarks/spec021_memory_trace/` and
+`data/benchmarks/spec021_memory/trace{,_worker}.py`. All owned databases were
+removed. A fresh committed-candidate three-pair comparison and full suite follow.

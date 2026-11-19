@@ -148,6 +148,13 @@ always fail. One-repeat smoke checks never certify performance targets.
 Current physical capacity does not support a full isolated warehouse comparison;
 the user selected bounded benchmarks. No full-scale speed guarantee is claimed.
 
+Core Gold holds at most 16 series histories per computation batch by default.
+`FRED_GOLD_SERIES_BATCH_SIZE` can override this through the process environment
+or the ignored root `worker.env` loaded by supervised Dagster workers. Smaller
+values trade additional batches for less live core data; increase only after
+profiling worker RSS. This setting does not change output values, checkpoint
+compatibility or executor concurrency. It is a series bound, not a byte quota.
+
 Calendar reuse keys include an immutable deployment revision, active calendar
 names, closure rules and effective recession flags. The harness resolves labels
 and short refs to full commit IDs before exporting code. For packaged production

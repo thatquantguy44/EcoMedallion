@@ -76,3 +76,44 @@ def test_resume_diagnostics_distinguish_append_and_revision(warehouse, tmp_path)
             s["attributes"] == {"reason": expected, "series_count": 1}
             for s in selections
         )
+
+
+def test_default_core_batch_bounds_live_series_and_preserves_reference(
+    warehouse,  # noqa: F811
+    monkeypatch,
+):
+    from fred_pipeline.io import local_store
+    from tests.test_gold_core_incremental import silver_row, snapshot
+
+    warehouse.merge_silver(
+        [
+            silver_row(f"BATCH{i:02d}", f"2024-01-{day:02d}", float(i + day))
+            for i in range(17)
+            for day in range(1, 5)
+        ]
+    )
+    implementations = local_store._gold_feature_impls
+    live_series = []
+
+    def instrumented():
+        mode, daily, transforms, *rest = implementations()
+
+        def observe(builder):
+            def build(rows, *args, **kwargs):
+                live_series.append(len({r["series_id"] for r in rows}))
+                return builder(rows, *args, **kwargs)
+
+            return build
+
+        return mode, observe(daily), observe(transforms), *rest
+
+    monkeypatch.setattr(local_store, "_gold_feature_impls", instrumented)
+    monkeypatch.delenv("FRED_GOLD_SERIES_BATCH_SIZE", raising=False)
+    warehouse.build_gold(full=True)
+    assert live_series and max(live_series) <= 16
+    candidate = snapshot(warehouse)
+    live_series.clear()
+    monkeypatch.setenv("FRED_GOLD_SERIES_BATCH_SIZE", "32")
+    warehouse.build_gold(full=True)
+    assert max(live_series) > 16
+    assert snapshot(warehouse) == candidate

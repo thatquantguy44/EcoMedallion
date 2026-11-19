@@ -33,6 +33,9 @@ baseline. Characterize existing Spec 018 incremental paths and COPY writes first
   fallback types, upserts and enclosing transaction behavior.
 - Remove intermediate rolling output lists while retaining the public list API
   and exact prefix-sum arithmetic, windows, ties and date order.
+- Bound core computation to 16 live series histories by default, retaining the
+  existing environment override and identical 32-series reference output. This
+  follows a measured 32-series candidate RSS regression; it is not a byte quota.
 - Drop terminal results after their last use; retain main-thread warehouse
   access, dependency order, transaction boundaries and conservative concurrency.
 - Follow the measured warm-run bottleneck: reuse valid calendars and append

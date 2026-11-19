@@ -7,11 +7,11 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Followed the measured warm calendar bottleneck with guarded calendar reuse and append-only generation, complete recovery/rollback coverage and immutable benchmark source resolution. Updated operating guidance and CI coverage.
-Stopping point: The preliminary 49-series pair matched all Gold outputs but missed the routine timing target; remaining trials were stopped and all owned databases removed. Calendar no-op/append code and 26 dedicated adapter cases now pass, alongside existing calendar/core and 12 harness checks. Final paired timing and full-suite validation remain.
+Work performed: Recorded the complete three-pair calendar-aware comparison and its rejected RSS/timing gate. Rejected smaller CSV blocks after a controlled probe, traced memory growth to live core batches, and reduced the default from 32 to 16 series while preserving the existing override and concurrency.
+Stopping point: All 59 Gold tables matched across all five workloads in all three 32-series pairs. That candidate missed append/revision timing targets and regressed peak RSS by 21.38%. A separate five-workload diagnostic pair with 16-series candidate batches matches all outputs and reduces peak from 481.06 to 418.28 MiB. The tuned candidate now passes 37 core checks and the PostgreSQL no-op/revision/extension/rollback check.
 Highest priority: Complete measured PostgreSQL Gold throughput work
-Next pickup: Freeze this calendar-aware candidate, rerun three paired bounded real-data comparisons on the 49-series cohort, inspect the 50% timing and 10% full/RSS gates, then run the complete suite, record honest final results, push and open the PR.
-Verification: Dedicated tests cover month/year/leap appends, full-reference equality, code/rule/recession invalidation, damaged calendar recovery, unknown revision fallback and complete append rollback/retry on SQLite/PostgreSQL. Older multi-batch failure checks explicitly use full rebuilds. The benchmark resolves ref names to full commits; protected preliminary controls remain distinct from final evidence. Source warehouse unchanged and all interrupted-controller databases cleaned up. Bounded benchmarks remain the user-approved scope.
+Next pickup: Freeze the tuned 16-series candidate, rerun three alternating bounded real-data pairs against merged main without instrumentation, inspect unchanged 50% timing and 10% full/RSS budgets, then run the complete suite, record actual evidence, push and open the PR.
+Verification: New Python/Polars regressions failed with the old default, pass with the 16-series bound, and preserve exact 32-series full-reference output. All controlled memory variants and diagnostic workloads match all Gold hashes; owned databases removed. Smaller CSV blocks did not improve the control and were not kept. Source warehouse and readiness policy remain unchanged; production-scale acceptance is still unverified.
 
 ## Next up
 
@@ -30,37 +30,41 @@ Verification: Dedicated tests cover month/year/leap appends, full-reference equa
 <!-- handoff-context:start -->
 {
   "changed_paths": [
-    ".github/workflows/ci.yml",
     "README.md",
     "docs/benchmarking.md",
     "docs/handoff.md",
-    "scripts/benchmark_postgres_gold.py",
     "specs/spec021/README.md",
     "specs/spec021/results.md",
-    "src/fred_pipeline/io/gold_calendars.py",
-    "src/fred_pipeline/io/local_store.py",
+    "src/fred_pipeline/io/gold_core.py",
     "tasks/postgres_gold_throughput.md",
-    "tests/test_gold_benchmark_gates.py",
-    "tests/test_gold_calendar_reuse.py",
-    "tests/test_gold_calendars.py"
+    "tests/test_gold_throughput.py",
+    "worker.env.example"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "2e7f60522ab7e21c393b87ce85e2ccbb5dc12b03",
-  "project_digest": "24cac644b01608cb5e10a68da55da34afb9c9af5900940cc5b33242e7cb4ab31",
+  "prior_head": "5ed1a6e3a18a8297ffce2d9212533fdc3a3802ac",
+  "project_digest": "8998cf1ecd89131a2dbb226a3ce385f30145f85475d726961b69de2cdf3c5d4d",
   "recent_commits": [
+    "5ed1a6e3a18a8297ffce2d9212533fdc3a3802ac perf: reuse validated calendars and append new dates",
     "2e7f60522ab7e21c393b87ce85e2ccbb5dc12b03 perf: add reproducible Gold cohorts and comparison gates",
     "8f6ebef8dea85f684d765c36267fdfd3180ef587 perf: stream rolling rows and release consumed Gold results",
     "0aa6ecb5537f33d0b47bc0e0b836d6c6af34b6b5 perf: batch equity refreshes and bound append history reads",
-    "e59681421fb4c1722458b7f33fd9bb0586c5280a perf: stream columnar frames into PostgreSQL COPY",
-    "37b5b6ebb053ee6b896b76bcdc7fc5ec60d0ec5a perf: explain Gold rebuild and resume decisions"
+    "e59681421fb4c1722458b7f33fd9bb0586c5280a perf: stream columnar frames into PostgreSQL COPY"
   ],
-  "reviewed_digest": "3a4fc8575b53b39163f8e5e93cdc619fade72f6f3c0fc378d122b10c0b94dbeb",
+  "reviewed_digest": "9cee2477799de955e5b82f7a384a8a64bc08bc6957896ad7d84abd4302703be9",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-19T19:35:52Z | spec021-core-batch-memory
+
+Work performed: Recorded the complete three-pair calendar-aware comparison and its rejected RSS/timing gate. Rejected smaller CSV blocks after a controlled probe, traced memory growth to live core batches, and reduced the default from 32 to 16 series while preserving the existing override and concurrency.
+Stopping point: All 59 Gold tables matched across all five workloads in all three 32-series pairs. That candidate missed append/revision timing targets and regressed peak RSS by 21.38%. A separate five-workload diagnostic pair with 16-series candidate batches matches all outputs and reduces peak from 481.06 to 418.28 MiB. The tuned candidate now passes 37 core checks and the PostgreSQL no-op/revision/extension/rollback check.
+Highest priority: Complete measured PostgreSQL Gold throughput work
+Next pickup: Freeze the tuned 16-series candidate, rerun three alternating bounded real-data pairs against merged main without instrumentation, inspect unchanged 50% timing and 10% full/RSS budgets, then run the complete suite, record actual evidence, push and open the PR.
+Verification: New Python/Polars regressions failed with the old default, pass with the 16-series bound, and preserve exact 32-series full-reference output. All controlled memory variants and diagnostic workloads match all Gold hashes; owned databases removed. Smaller CSV blocks did not improve the control and were not kept. Source warehouse and readiness policy remain unchanged; production-scale acceptance is still unverified.
 
 ### Checkpoint 2026-11-19T18:49:11Z | spec021-calendar-reuse
 

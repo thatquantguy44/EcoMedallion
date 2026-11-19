@@ -17,6 +17,10 @@ Contract: [Spec 021](../specs/spec021/README.md). Project ordering:
   about half of warm Gold time. Add guarded no-op/append paths, recovery and
   rollback tests, then repeat final candidate comparisons. Preliminary pairs
   do not meet the proposed timing target and are not final acceptance evidence.
+- [x] Core memory follow-up: the 32-series candidate exceeds the RSS gate;
+  retain the measured 16-series bound with exact wider-batch reference equality.
+  Reject smaller CSV blocks, which did not improve the control. Repeat gates
+  against the newly committed candidate.
 - [ ] Benchmark/gates: reproducible wider cohorts and isolated target,
   capacity checks, repeated all-output comparisons and before/after evidence.
 - [ ] Full suite, lint, runbook/results, checkpoints, push and PR.
