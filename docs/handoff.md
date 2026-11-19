@@ -7,69 +7,62 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Completed Spec 020 backend readiness, same-snapshot checked exports, standalone HTML/JSON summaries and verified Gold-to-readiness-to-ten-export Dagster automation; enabled both sensors in the local deployment.
-Stopping point: All four backend requirements are implemented on feature/powerbi-backend-readiness. All ten diagnostic exports completed as powerbi_export_ro; six data-readiness failures intentionally block normal publication. The README and runbooks explain configuration, execution and recovery without Power BI.
-Highest priority: Resolve backend dataset readiness failures
-Next pickup: Review and merge the backend readiness branch, then repair stale benchmark/research coverage, factors ending in December 2023 and empty SeriesStaleness metadata; rerun readiness before accepted exports. Preserve policy thresholds and existing stopped ECB schedules.
-Verification: Final full suite: 2,207 passed, 20 optional skips and 18 existing backfill deprecation warnings; 87 focused backend checks passed. All ten real read-only diagnostic exports produced 48 typed files and 47,906,137 rows, with matching footer/manifest/validation counts and preserved accepted pointers. Live queued readiness run 28fe833e-ea86-4703-8b54-45d8816e5ed9 failed honestly with zero export runs/materializations. Both sensors are running with error-free ticks and healthy daemons; all three ECB schedules remain stopped. The successful chain and replay behavior are covered using actual Dagster run-event contexts. Lint, formatting, dependency consistency, new documentation links and credential canary checks passed. Two pre-existing README links remain broken; browser rendering and Windows CI were not verified locally.
+Work performed: Created perf/postgres-gold-throughput from latest remote main, specified the approved four performance slices and added explicit core checkpoint/rebuild/resume diagnostics without changing data computation.
+Stopping point: Diagnostic and existing core cases pass in Python and Polars modes. Columnar COPY, batched equity replacement, bounded rolling/results lifetimes and paired benchmark gates are the next implementation slices.
+Highest priority: Complete measured PostgreSQL Gold throughput work
+Next pickup: Implement and verify columnar PostgreSQL frame COPY and batched equity replacement, then bounded rolling/results memory and reproducible cohort benchmarks. Source warehouse is 98.48 GiB against approximately 33 GiB free; full-scale proof needs another capacity target.
+Verification: Six new rebuild-reason cases and two append/revision diagnostic cases passed; the existing core incremental suite passed. New frame COPY regression reproduces Python row materialization and remains outside this commit. Live size inspection was read-only; no shared warehouse writes, API calls or schedule changes occurred. Earlier complete-suite evidence is carried forward; rerun after implementation.
 
 ## Next up
 
-1. Resolve backend dataset readiness failures
-   Repair stale benchmark/research groups, factor coverage ending in 2023 and
-   empty staleness metadata. Rerun readiness before accepted publication; do not
-   relax thresholds to conceal failed checks. Review/merge Spec 020 delivery.
-2. Review remaining provider/calendar warnings and merge policy
-   Preserve PCEPI/PCEPILFE and FOMC calendar follow-ups and the administrator's
-   checkpoint merge-policy requirement.
-3. Validate Power BI integration when access becomes available
-   Gateway and visual authoring remain deferred. Standalone backend validation
-   and diagnostic exports are available without Power BI.
+1. Complete measured PostgreSQL Gold throughput work
+   Follow Spec 021 and its ordered checklist. Preserve output parity and live
+   warehouse isolation; do not claim the full-scale target from cohort timings.
+2. Resolve backend dataset readiness failures
+   Repair stale benchmark/research groups, factors ending in 2023 and empty
+   staleness metadata. Preserve readiness thresholds and stopped ECB schedules.
+3. Complete remaining production deployment and provider follow-ups
+   Preserve PCEPI/PCEPILFE, FOMC calendar, supervision/monitoring and merge-policy
+   requirements. Power BI authoring and gateway validation await access.
 
 ## Generated context
 
 <!-- handoff-context:start -->
 {
   "changed_paths": [
-    ".github/workflows/ci.yml",
-    "README.md",
-    "docs/deployment/dagster_runbook.md",
     "docs/handoff.md",
-    "docs/powerbi/README.md",
-    "docs/powerbi/backend-validation.md",
-    "docs/powerbi/report-exports.md",
-    "resources/dagster/jobs/powerbi_readiness_job.yaml",
-    "specs/spec020/README.md",
-    "src/fred_pipeline/job_runtime.py",
-    "src/fred_pipeline/orchestration/config.py",
-    "src/fred_pipeline/orchestration/definitions.py",
-    "src/fred_pipeline/orchestration/powerbi_automation.py",
-    "src/fred_pipeline/powerbi_readiness.py",
-    "src/fred_pipeline/powerbi_reports.py",
-    "tasks/powerbi_backend_readiness.md",
-    "tests/test_powerbi_automation.py",
-    "tests/test_powerbi_readiness.py",
-    "tests/test_powerbi_readiness_postgres.py",
-    "tests/test_powerbi_report_exports.py",
-    "worker.env.example"
+    "specs/spec021/README.md",
+    "src/fred_pipeline/io/gold_core.py",
+    "tasks/plan.md",
+    "tasks/postgres_gold_throughput.md",
+    "tasks/todo.md",
+    "tests/test_gold_throughput.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "ee918f4aaffbdb71083b471bc9a0b9973454fdd5",
-  "project_digest": "bb9f43a56179359716ea3e59998f6f0acaf834768481942b2e82e05d045f6246",
+  "prior_head": "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e",
+  "project_digest": "9208231bfcd12358ae891febaf5c78aa83417887b3a9cf786433427115a71798",
   "recent_commits": [
-    "ee918f4aaffbdb71083b471bc9a0b9973454fdd5 feat: gate report publication and write diagnostic validation summaries",
-    "45683869fe6ef3f6da2b23d839f20b3f051c2658 feat: audit report schema keys counts and freshness",
+    "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)",
     "c3d499f1d016355e649f9920929f96bb3915d91d chore: move worker environment and example to project root (#114)",
     "76fad2984d4e87411714d2adc1248f4bff6611e0 Configure persistent Power BI destinations and dedicated read-only workers (#113)",
-    "fc72e2dffc6d5d555c2c5b387c88fd894d9110ef feat: export each Power BI report to configurable destinations (#112)"
+    "fc72e2dffc6d5d555c2c5b387c88fd894d9110ef feat: export each Power BI report to configurable destinations (#112)",
+    "a748624ff21d02b8039c59f0ce35ae76c53a0021 fix: recover ECB releases in order and separate routine macro jobs (#111)"
   ],
-  "reviewed_digest": "8c545a0a8633c3dedbf7f72d1627f0e5f9184358de1604bdfd294cc73a96701b",
+  "reviewed_digest": "f25ca8af9a43fdd3f4ac0cab112096cbc8035d637fdd2d82d35cf2378bd1a73d",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-19T17:46:07Z | spec021-diagnostics
+
+Work performed: Created perf/postgres-gold-throughput from latest remote main, specified the approved four performance slices and added explicit core checkpoint/rebuild/resume diagnostics without changing data computation.
+Stopping point: Diagnostic and existing core cases pass in Python and Polars modes. Columnar COPY, batched equity replacement, bounded rolling/results lifetimes and paired benchmark gates are the next implementation slices.
+Highest priority: Complete measured PostgreSQL Gold throughput work
+Next pickup: Implement and verify columnar PostgreSQL frame COPY and batched equity replacement, then bounded rolling/results memory and reproducible cohort benchmarks. Source warehouse is 98.48 GiB against approximately 33 GiB free; full-scale proof needs another capacity target.
+Verification: Six new rebuild-reason cases and two append/revision diagnostic cases passed; the existing core incremental suite passed. New frame COPY regression reproduces Python row materialization and remains outside this commit. Live size inspection was read-only; no shared warehouse writes, API calls or schedule changes occurred. Earlier complete-suite evidence is carried forward; rerun after implementation.
 
 ### Checkpoint 2026-11-18T06:23:41Z | spec020-automated-backend-complete
 

@@ -1,5 +1,11 @@
 # Implementation Plan: Spec 013 Dagster Orchestration
 
+Active Spec 021: [PostgreSQL Gold throughput](../specs/spec021/README.md) on
+`perf/postgres-gold-throughput`. Follow [the ordered checklist](postgres_gold_throughput.md):
+baseline/fallback diagnostics → equity replacement → bounded rolling/results
+memory → repeatable PostgreSQL comparisons and gates. Production-volume timing
+needs additional scratch capacity. Preserve historical plans below.
+
 Active Spec 020: [backend readiness and automation checklist](powerbi_backend_readiness.md).
 
 Spec 019 report exports: see [ordered implementation checklist](powerbi_report_exports.md).

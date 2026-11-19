@@ -1,5 +1,7 @@
 # Spec 013 Task Checklist
 
+Active Spec 021: [PostgreSQL Gold throughput checklist](postgres_gold_throughput.md).
+
 Active Spec 020: [backend readiness and automation checklist](powerbi_backend_readiness.md).
 
 Spec 019 report exports: see [ordered implementation checklist](powerbi_report_exports.md).

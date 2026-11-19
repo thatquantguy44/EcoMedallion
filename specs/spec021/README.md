@@ -1,0 +1,74 @@
+# Spec 021: PostgreSQL Gold throughput
+
+## Objective and authorized slices
+
+Branch: `perf/postgres-gold-throughput`, based on merged Spec 020. Improve
+measured Gold latency and memory while preserving complete output equality,
+source selection, historical revisions and atomic publication. The user approved
+baseline → core/equity optimization → bounded memory → performance gates.
+
+| Slice | Contract | Verification |
+| --- | --- | --- |
+| baseline | Separate bootstrap, unchanged, append, revision and full work; explain fallbacks | Frozen real input, isolated databases, recorded stage/count/RSS evidence |
+| refresh | Eliminate repeated scans without weakening invalidation | SQLite/PostgreSQL reference parity, untouched-prefix and rollback tests |
+| memory | Avoid duplicate rolling materialization; release consumed results | Exact arithmetic/output equality, allocations, owner-thread writes |
+| gates | Repeated paired comparisons and inspectable results | All Gold counts/hashes, runtime/RSS ranges, explicit limits |
+
+The historical full-catalog profile recorded 37.8 minutes of Gold, including
+19.9 minutes of core features and 8.0 minutes of equity total returns, with
+17.7 minutes of extraction. It is investigation evidence, not a current warm-run
+baseline. Characterize existing Spec 018 incremental paths and COPY writes first.
+
+## Success criteria
+
+- Record explicit forced/configuration/missing-state core rebuild reasons and
+  append/revision/fallback counts using bounded, sanitized performance metadata.
+- Optimize repeated equity replacement scans without changing rebuilt tickers,
+  untouched entities, output values or checkpoint behavior.
+- Remove intermediate rolling output lists while retaining the public list API
+  and exact prefix-sum arithmetic, windows, ties and date order.
+- Drop terminal results after their last use; retain main-thread warehouse
+  access, dependency order, transaction boundaries and conservative concurrency.
+- Extend the existing PostgreSQL benchmark for a reproducible wider cohort and
+  separate disposable target, with capacity checks and safe cleanup.
+- Compare every Gold data table across bootstrap, unchanged, append, revision
+  and full workloads. A mismatch fails; full builds remain the reference.
+- Proposed production target: at least 50% less routine Gold wall time at
+  representative production volume, bounded memory and no significant full-build
+  regression. Component/cohort wins do not establish a full-scale speedup.
+  Report unmet targets honestly; never loosen readiness checks.
+
+## Implementation, commands and style
+
+Reuse `io/gold_core.py`, `io/local_store.py`, `writer/terminal_views.py`, the
+performance collector and `scripts/benchmark_postgres_gold.py`. Tests use pytest
+and existing disposable PostgreSQL fixtures. Follow current small-helper and
+bounded-batch conventions. No new dependencies or live schema changes.
+
+```bash
+python -m pytest tests/test_gold_core_incremental.py tests/test_gold_dependencies.py
+python -m pytest tests/test_terminal_views.py
+python scripts/benchmark_postgres_gold.py --baseline-ref <base> \
+  --candidate-ref <candidate> --repeats 3 --as-of YYYY-MM-DD \
+  --output-dir data/benchmarks/spec021
+python -m pytest
+```
+
+Before benchmarks, verify physical artifact/database capacity. Capture inputs in
+a read-only repeatable-read transaction. Initialize, mutate and drop only
+UUID-owned disposable databases. Keep DSNs in protected environment variables,
+never arguments, profiles or committed evidence. No shared-warehouse writes or
+new provider requests are required.
+
+## Capacity and production boundaries
+
+Initial inspection: source database 98.48 GiB; local free space about 33 GiB.
+A full isolated comparison cannot fit. Continue bounded real-data comparisons
+and support a separately configured target; full-scale proof requires sufficient
+scratch storage. Do not remove unrelated files or prune Docker for capacity.
+
+This work does not migrate the checkout, change iCloud, deploy production
+services, activate schedules, raise API limits or repair the six report-readiness
+failures. Those remain separate requirements. Canonical ordering and fresh
+checkpoints belong to [the master](../../docs/handoff.md);
+[the checklist](../../tasks/postgres_gold_throughput.md) records slice evidence.
