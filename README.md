@@ -448,6 +448,18 @@ rolling calculations between z-score history and the heatmap. See
 [controlled benchmark results](specs/spec018/benchmark_results.md). The first
 build initializes the new checkpoint; `gold --full` retains the recovery path.
 
+[Spec 021](specs/spec021/README.md) adds bounded columnar PostgreSQL COPY,
+batched equity replacement, trailing-year append reads and lower rolling/result
+memory. Core batches default to 16 live series; the existing environment
+override is documented in the comparison guide. Calendars reuse validated unchanged ranges and append new dates; source,
+rule or range incompatibility retains the full rebuild. See the
+[measured evidence](specs/spec021/results.md) and
+[safe comparison commands](docs/benchmarking.md#postgresql-gold-throughput-comparisons-spec-021).
+Three paired bounded comparisons match every Gold output and reduce median
+routine time by 52.5% unchanged, 51.0% append and 35.7% revision, with 19.0%
+lower worker peak memory. The 50% revision target remains unmet; full-scale
+production timing is unverified. All readiness gates are preserved.
+
 #### Connecting to the local Postgres warehouse
 
 Once `docker compose up -d postgres` has run, the warehouse is reachable at:

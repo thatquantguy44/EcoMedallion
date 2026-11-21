@@ -1253,6 +1253,7 @@ class LocalWarehouse:
         sources: Sequence[str] = (),
         series_ids: Sequence[str] = (),
         series_id_suffixes: Sequence[str] = (),
+        start_dates: dict[str, str] | None = None,
     ) -> list[dict[str, Any]]:
         """Read only the raw Silver rows required by one Gold consumer.
 
@@ -1281,8 +1282,11 @@ class LocalWarehouse:
             clauses.append(f"source IN ({', '.join('?' for _ in source_values)})")
             params.extend(source_values)
         if series_values:
-            clauses.append(f"series_id IN ({', '.join('?' for _ in series_values)})")
-            params.extend(series_values)
+            predicate, values = series_predicate(series_values, start_dates)
+            clauses.append(predicate.removeprefix(" WHERE "))
+            params.extend(values)
+        if start_dates and (not series_values or set(start_dates) - set(series_values)):
+            raise ValueError("Date bounds require explicitly selected series IDs")
         if suffix_values:
             clauses.append(
                 "(" + " OR ".join("series_id LIKE ?" for _ in suffix_values) + ")"
@@ -2108,6 +2112,7 @@ class LocalWarehouse:
         table_name = "gold_equity_total_return_index"
         checkpoint_table = table_name
         from fred_pipeline.io.gold_dependencies import TRI_CONFIG_HASH
+        from fred_pipeline.io.gold_core import batches
 
         config_hash = TRI_CONFIG_HASH
 
@@ -2192,8 +2197,14 @@ class LocalWarehouse:
                     )
                 )
 
-        for ticker in to_delete:
-            self.conn.execute(f"DELETE FROM {table_name} WHERE ticker = ?", (ticker,))
+        # These outputs intentionally have no ticker index. One delete per
+        # rebuilt entity repeatedly scans the entire historical table.
+        for batch in batches(to_delete):
+            placeholders = ",".join("?" for _ in batch)
+            self.conn.execute(
+                f"DELETE FROM {table_name} WHERE ticker IN ({placeholders})",
+                tuple(batch),
+            )
         if new_rows:
             self._insert(table_name, new_rows)
         self._write_checkpoints_batch(checkpoint_table, checkpoint_entries)
@@ -2572,8 +2583,6 @@ class LocalWarehouse:
             compute_spread_inversion_episodes,
             compute_treasury_curve,
             compute_treasury_curve_rolling,
-            iter_dim_date,
-            iter_market_calendar,
         )
 
         meta_rows = self.query(
@@ -2690,17 +2699,15 @@ class LocalWarehouse:
             ]
         )
         usrec = latest_by_series.get(RECESSION_SERIES, [])
-        self.conn.execute("DELETE FROM gold_dim_date")
-        self.conn.execute("DELETE FROM gold_market_calendar")
-        if obs_dates:
-            _stage_timed("calendar_dim_date")(self._insert_calendar_rows)(
-                "gold_dim_date",
-                iter_dim_date(min(obs_dates), max(obs_dates), usrec),
-            )
-            _stage_timed("market_calendar")(self._insert_calendar_rows)(
-                "gold_market_calendar",
-                iter_market_calendar(min(obs_dates), max(obs_dates)),
-            )
+        from fred_pipeline.io.gold_calendars import refresh_calendars
+
+        refresh_calendars(
+            self,
+            min(obs_dates) if obs_dates else None,
+            max(obs_dates) if obs_dates else None,
+            usrec,
+            full=full,
+        )
 
         # spec003 Phase 2: each entry individually _stage_timed so a
         # per-function breakdown is available (see the module-level comment
@@ -2788,15 +2795,16 @@ class LocalWarehouse:
             }
         )
 
-        dash = computed["dashboard"]
+        dash = computed.pop("dashboard")
         self.conn.execute("DELETE FROM gold_macro_indicator_dashboard")
         self._insert("gold_macro_indicator_dashboard", dash["dashboard"])
         self.conn.execute("DELETE FROM gold_macro_indicator_sparkline")
         self._insert("gold_macro_indicator_sparkline", dash["sparkline"])
         self.conn.execute("DELETE FROM gold_macro_category_summary")
         self._insert("gold_macro_category_summary", dash["category_summary"])
+        del dash
 
-        curve = computed["curve"]
+        curve = computed.pop("curve")
         self.conn.execute("DELETE FROM gold_treasury_curve")
         self._insert("gold_treasury_curve", curve["curve"])
         self.conn.execute("DELETE FROM gold_treasury_curve_metrics")
@@ -2806,6 +2814,7 @@ class LocalWarehouse:
         ns_factor_rows = compute_yield_curve_ns_factors(curve["curve"])
         self.conn.execute("DELETE FROM gold_yield_curve_ns_factors")
         self._insert("gold_yield_curve_ns_factors", ns_factor_rows)
+        del curve
 
         # spec003 Phase 3: the first table restated per-entity instead of
         # fully rebuilt every run -- main-thread-only (checkpoint I/O), so
@@ -2817,13 +2826,13 @@ class LocalWarehouse:
 
         self.conn.execute("DELETE FROM gold_spread_inversion_episode")
         self._insert(
-            "gold_spread_inversion_episode", computed["spread_inversion_episode"]
+            "gold_spread_inversion_episode", computed.pop("spread_inversion_episode")
         )
 
         # Phase 4 rates complex: BMRK benchmark board, FUND funding tape +
         # stress gauge, CRDT credit spreads (configs under config/).
         self.conn.execute("DELETE FROM gold_benchmark_rate_board")
-        self._insert("gold_benchmark_rate_board", computed["benchmark_rate_board"])
+        self._insert("gold_benchmark_rate_board", computed.pop("benchmark_rate_board"))
         # spec003 Phase 3: third incremental table (tape), plus its always-
         # full-recompute cross-sectional companion (stress) -- see
         # _build_funding_stress_daily's docstring for why stress isn't
@@ -2835,7 +2844,7 @@ class LocalWarehouse:
             self._build_funding_stress_daily
         )(funding_cfg)
         self.conn.execute("DELETE FROM gold_mmkt_rate_snapshot")
-        self._insert("gold_mmkt_rate_snapshot", computed["mmkt_rate_snapshot"])
+        self._insert("gold_mmkt_rate_snapshot", computed.pop("mmkt_rate_snapshot"))
 
         # spec003 Phase 3: second incremental table, same per-entity pattern
         # as gold_curve_spread_daily above. Unlike that table, downstream
@@ -2850,24 +2859,29 @@ class LocalWarehouse:
         credit_rows = self._read("gold_credit_spread_daily")
 
         # Phase 2 Inflation Explorer (config/inflation_items.yml).
-        inflation = computed["inflation"]
+        inflation = computed.pop("inflation")
         self.conn.execute("DELETE FROM gold_inflation_explorer")
         self._insert("gold_inflation_explorer", inflation["explorer"])
         self.conn.execute("DELETE FROM gold_inflation_contribution")
         self._insert("gold_inflation_contribution", inflation["contribution"])
+        del inflation
 
         # Rolling-window stats companions (windows 1/5/10/21/63/126/252 obs)
         # for the spread, credit, and curve daily tables.
         self.conn.execute("DELETE FROM gold_curve_spread_rolling")
-        self._insert("gold_curve_spread_rolling", computed["curve_spread_rolling"])
+        self._insert("gold_curve_spread_rolling", computed.pop("curve_spread_rolling"))
         self.conn.execute("DELETE FROM gold_credit_spread_rolling")
-        self._insert("gold_credit_spread_rolling", computed["credit_spread_rolling"])
+        self._insert(
+            "gold_credit_spread_rolling", computed.pop("credit_spread_rolling")
+        )
         self.conn.execute("DELETE FROM gold_treasury_curve_rolling")
-        self._insert("gold_treasury_curve_rolling", computed["treasury_curve_rolling"])
+        self._insert(
+            "gold_treasury_curve_rolling", computed.pop("treasury_curve_rolling")
+        )
 
         # Phase 5: regime playbook + statistical lab (config/regime.yml,
         # config/stats_pairs.yml).
-        regime_rows = computed["macro_regime_daily"]
+        regime_rows = computed.pop("macro_regime_daily")
         self.conn.execute("DELETE FROM gold_macro_regime_daily")
         self._insert("gold_macro_regime_daily", regime_rows)
 
@@ -2887,27 +2901,29 @@ class LocalWarehouse:
         )
 
         self.conn.execute("DELETE FROM gold_series_lead_lag")
-        self._insert("gold_series_lead_lag", computed["series_lead_lag"])
+        self._insert("gold_series_lead_lag", computed.pop("series_lead_lag"))
         self.conn.execute("DELETE FROM gold_series_structural_breaks")
         self._insert(
-            "gold_series_structural_breaks", computed["series_structural_breaks"]
+            "gold_series_structural_breaks", computed.pop("series_structural_breaks")
         )
 
         # docs/handoffs/terminal_phase0_gaps.md item 3: FOMC rate
         # probabilities (config/fomc.yml) — option A, no CME connector;
         # derived from already-ingested FRED short-rate/target series.
-        fomc = computed["fomc"]
+        fomc = computed.pop("fomc")
         self.conn.execute("DELETE FROM gold_fomc_probability")
         self._insert("gold_fomc_probability", fomc["probability"])
         self.conn.execute("DELETE FROM gold_fomc_meeting_path")
         self._insert("gold_fomc_meeting_path", fomc["meeting_path"])
+        del fomc
 
         # Phase 6: global inflation / policy rates + the Power BI catalog
         # (config/global_series.yml; catalog from global_views.POWERBI_CATALOG).
         self.conn.execute("DELETE FROM gold_global_inflation")
-        self._insert("gold_global_inflation", computed["global_inflation"])
+        self._insert("gold_global_inflation", computed.pop("global_inflation"))
         self.conn.execute("DELETE FROM gold_global_policy_rates")
-        self._insert("gold_global_policy_rates", computed["global_policy_rates"])
+        self._insert("gold_global_policy_rates", computed.pop("global_policy_rates"))
+        del computed
         self.conn.execute("DELETE FROM gold_powerbi_catalog")
         self._insert("gold_powerbi_catalog", powerbi_catalog_rows())
 
@@ -3097,6 +3113,26 @@ class LocalWarehouse:
                 else []
             )
             tiingo_total_return_rows = []
+            read_starts = {}
+            if tri_compatible:
+                for ticker in {sid.rpartition(":")[0] for sid in tri_ids}:
+                    checkpoint = tri_checkpoints.get(ticker)
+                    fields = [
+                        ticker + ":" + f for f in ("close", "divCash", "splitFactor")
+                    ]
+                    changed_dates = [touched[sid] for sid in fields if sid in touched]
+                    if (
+                        checkpoint
+                        and changed_dates
+                        and min(changed_dates) > checkpoint["frontier_date"]
+                    ):
+                        # Returns resume from checkpoint state, while trailing
+                        # dividends still need a complete ACT/365 lookback.
+                        cutoff = (
+                            _dt.date.fromisoformat(checkpoint["frontier_date"])
+                            - _dt.timedelta(days=365)
+                        ).isoformat()
+                        read_starts.update({sid: cutoff for sid in fields})
             for selected_ids in batches(read_ids) if read_ids else [()]:
                 tiingo_total_return_rows.extend(
                     _stage_timed("read_silver_tiingo_total_return")(
@@ -3105,6 +3141,11 @@ class LocalWarehouse:
                         sources=("tiingo",),
                         series_ids=selected_ids,
                         series_id_suffixes=("close", "divCash", "splitFactor"),
+                        start_dates={
+                            sid: read_starts[sid]
+                            for sid in selected_ids
+                            if sid in read_starts
+                        },
                     )
                 )
             _stage_timed("equity_total_return_index_incremental")(

@@ -1,0 +1,303 @@
+# Spec 021 performance evidence
+
+## Columnar PostgreSQL frame COPY
+
+Compare the existing `_copy_rows(..., frame.iter_rows())` path with bounded
+native Polars CSV serialization, on one deterministic 1,000,000-row scalar frame.
+Four columns: series ID, date text, raw value and value. Setup, truncation and
+streaming hashes are outside the timed writes. Each pair uses the same frame
+and owned disposable PostgreSQL database, alternating execution order.
+All three pairs have identical complete output counts and sorted COPY hashes.
+
+| Pair | Python-row COPY, seconds | Native CSV COPY, seconds |
+| --- | ---: | ---: |
+| 1 | 1.9609 | 2.1204 |
+| 2 (reverse order) | 1.3065 | 0.6733 |
+| 3 | 1.2078 | 0.5523 |
+| Median | 1.3065 | 0.6733 |
+
+The native median is about 48.5% lower (1.94× throughput). The first native
+trial is slower and is retained. This synthetic component test does not
+establish a whole-Gold or production-volume speedup. PostgreSQL server memory
+and a fresh-process initialization comparison are not measured here.
+
+The implementation widens Float32 before CSV, preserving the exact values
+formerly converted into Python floats, and casts booleans to integers. CSV
+quotes empty strings while leaving nulls unquoted. Unsupported nested/temporal
+types and upserts retain legacy adaptation. CSV strings contain at most 32,768
+rows; database writes stay on the owning thread. No full-frame CSV string is
+created. Exceptions preserve the existing deferred Gold transaction contract.
+
+Five PostgreSQL regression tests cover quoting, Unicode, nulls, Float32,
+Float64 bit patterns including non-finite/subnormal values, bounded owner-thread
+batches, midstream failure/retry, nested/datetime fallbacks and upserts. Existing
+PostgreSQL core no-op/revision/extension/rollback checks also pass.
+
+Protected reproducible probe and results:
+`data/benchmarks/spec021_frame/{probe.py,results.json}`. From the repository root:
+
+```bash
+PYTHONPATH=. python data/benchmarks/spec021_frame/probe.py
+```
+
+No source warehouse mutation or provider request occurred. The registry removed
+its owned database after verification. Full-scale comparisons remain pending
+suitable capacity; the 50% routine-Gold target is not established by this probe.
+
+## Historical equity replacement and append reads
+
+The prior implementation issued one DELETE per rebuilt ticker against the
+unindexed total-return output. The candidate uses parameter-bound groups of at
+most 400 tickers, retaining the transaction, checkpoint and compute behavior.
+The regression changes a 601-ticker refresh from 601 scans/statements to two;
+untouched SPY/RSP rows and every rebuilt field match the reference engine on
+SQLite and PostgreSQL.
+
+Three alternating pairs use 400 synthetic tickers × 500 daily prices (200,000
+output rows) in an owned disposable PostgreSQL database. The baseline method
+is extracted from merged commit `78e1ef4`; inputs and existing output are the
+same for each historical-rebuild call. Setup and full sorted output hashing
+are outside the timed method/commit. All Gold data-table hashes and entity
+checkpoint states match after both methods in every pair.
+
+| Pair | Per-ticker DELETE, seconds | Batched DELETE, seconds |
+| --- | ---: | ---: |
+| 1 | 3.2945 | 1.5378 |
+| 2 (reverse order) | 3.4255 | 1.3239 |
+| 3 | 4.3494 | 1.4642 |
+| Median | 3.4255 | 1.4642 |
+
+This is a 57.3% component latency reduction (2.34× throughput), not a production
+Gold result. No index/schema migration was required. Protected probe/results:
+`data/benchmarks/spec021_equity/{probe.py,results.json}`. Run from the repository
+root with `PYTHONPATH=. python data/benchmarks/spec021_equity/probe.py`.
+
+Strict appends now select only each affected ticker's last trailing year of raw
+inputs, plus future new observations. Return-index state supplies the previous
+close; the retained dividend history preserves ACT/365 sums. Historical revisions
+and missing/incompatible progress still read complete histories. Tests on both
+adapters verify bounded append reads, dividend values, full-build equality and
+full-history recovery after an old dividend revision. Existing dependency and
+rollback tests also pass; 66 focused equity/dependency checks completed.
+
+## Rolling helper allocation and terminal lifetimes
+
+The rolling helper now has an internal iterator. Its public list API remains
+compatible, and all three rolling consumers use the iterator directly. Prefix
+sums, operation order, observation windows, ties and date order are unchanged.
+A frozen 1,338-row legacy hash covers fractional/negative/zero/tied values;
+existing terminal math and core-output regressions pass too.
+
+Three alternating tracemalloc pairs consume the same 20,000-point input with
+seven windows, producing 139,522 rows. Every field hashes identically for both
+paths in all pairs. Input construction is outside tracing; no output rows are
+retained by the sink.
+
+| Temporary helper Python allocation peak | Every pair, bytes | MiB |
+| --- | ---: | ---: |
+| List API | 57,384,786 | 54.73 |
+| Iterator | 1,456,058 | 1.39 |
+
+This removes about 97.5% of this helper's temporary allocation. Final consumer
+outputs still exist, so these numbers are not whole-worker RSS savings.
+Protected probe/results: `data/benchmarks/spec021_rolling/{probe.py,results.json}`;
+run with `python data/benchmarks/spec021_rolling/probe.py`.
+
+The Gold owner consumes terminal results with `pop` and releases local aliases
+after their last write. Only model inputs with later consumers remain live.
+A weak-reference regression observes real Gold execution and checks that
+consumed terminal result lists are gone before raw equity reads. The parallel
+executor, worker cap, write order and transaction boundaries are unchanged.
+
+## Preliminary complete-Gold trial and measured follow-up
+
+The first real-data comparison captured 452,573 Silver rows and 27 metadata rows,
+covering all 49 requested IDs. Baseline `78e1ef4` and candidate `2e7f605` matched
+every Gold data-table hash in bootstrap, unchanged, append, revision and full
+workloads. This is one complete pair, not a repeated timing acceptance result.
+
+| Workload | Baseline seconds | Preliminary candidate seconds |
+| --- | ---: | ---: |
+| Checkpoint bootstrap | 95.883 | 96.820 |
+| Unchanged | 5.134 | 5.353 |
+| Append | 6.845 | 4.789 |
+| Revision | 9.627 | 7.793 |
+| Forced full | 100.308 | 94.658 |
+
+This trial did not meet the proposed routine target. The baseline unchanged
+profile spent 1.253 seconds generating/writing dates and 1.228 seconds on market
+calendars; append spent 1.523/1.618 seconds. The controller was deliberately
+stopped after preserving the complete pair, and its owned-database cleanup was
+verified. Protected preliminary artifacts: `data/benchmarks/spec021_gold_pairs/`.
+They remain separate from final candidate acceptance evidence.
+
+The measured follow-up introduces guarded calendar no-op/append progress.
+Full immutable code revisions, active calendars, closure data and effective
+recession flags govern reuse. Bounds, row counts, distinct dates and calendar
+names are checked before reuse. Missing/damaged/incompatible state, source/rule
+changes, backward range changes and full builds use the reference rebuild.
+Unverifiable revisions disable reuse. Progress is written only after both
+calendar writes, in the Gold transaction. Packaged deployments must provide
+their immutable full revision; local uncommitted rule/data edits require full
+recovery, as described in the benchmark guide.
+
+Twenty-six dedicated SQLite/PostgreSQL cases cover no-op generation avoidance,
+month/year/leap append equality, recession/rule changes, backfills/retreats,
+missing/duplicate/renamed rows, corrupt progress, unknown revisions and complete
+append rollback/retry. Existing full calendar streaming/rollback and core tests
+also pass. Full-batch injection tests now explicitly request full rebuilds;
+new append failure tests cover the incremental path. Benchmark ref labels resolve
+to immutable commits so worker calendar keys identify the exported source.
+The following repeated comparison records this candidate; final acceptance also
+requires the memory follow-up and complete regression suite.
+
+
+## Three-pair calendar-aware candidate: memory gate rejected
+
+Frozen baseline `78e1ef4` versus candidate `5ed1a6e`, as of 2026-11-19.
+Three alternating pairs share one read-only repeatable-read snapshot: all 49
+requested IDs, 452,573 Silver rows and 27 metadata rows. The full cohort produces
+5,130,897 Gold rows across 59 data tables. All table counts and sorted SHA-256
+hashes match in all five workloads of all three pairs. Bootstrap clears progress
+while retaining seed Gold data; it is not an unchanged populated-seed run.
+
+| Workload | Baseline median (range), seconds | Candidate median (range), seconds | Median reduction |
+| --- | ---: | ---: | ---: |
+| Checkpoint bootstrap | 91.590 (91.047–93.047) | 88.887 (84.230–89.259) | 3.0% |
+| Unchanged | 5.212 (5.193–5.388) | 2.481 (2.421–3.217) | 52.4% |
+| Append | 5.991 (4.983–6.103) | 3.229 (3.100–3.478) | 46.1% |
+| Historical revision | 7.584 (6.482–8.849) | 4.935 (4.616–4.966) | 34.9% |
+| Forced full | 91.781 (91.481–93.325) | 92.379 (91.693–92.665) | −0.7% |
+
+The 50% target passes only for unchanged work. Full-build regression is 0.65%,
+within the 10% budget. Median worker peak RSS increases 21.38%, exceeding its
+10% budget. **The combined performance gate fails.** Worker RSS includes output
+validation and excludes the PostgreSQL server; rolling-helper tracemalloc savings
+are not substituted for this measurement. This candidate is held for a memory
+attribution follow-up rather than accepted as a production performance result.
+
+Protected full evidence: `data/benchmarks/spec021_gold_final/results.json`,
+per-worker reports and exported source trees in that directory. All owned
+comparison databases were removed. These are bounded-cohort results; the
+production-volume 50% target remains unverified. No readiness threshold changed.
+
+
+### Memory attribution attempt: smaller CSV batches rejected
+
+One controlled full build per variant holds candidate computation and one
+captured source snapshot fixed, varying only frame serialization. All 59 output
+counts/hashes match. Stage-end process high-water measurements and complete
+probe code/results are protected under `data/benchmarks/spec021_memory/`.
+
+| Variant | Full build seconds | Worker peak MiB |
+| --- | ---: | ---: |
+| Legacy row serialization | 83.135 | 514.61 |
+| Native CSV, 32,768-row blocks | 83.161 | 511.08 |
+| Native CSV, 4,096-row blocks | 88.408 | 548.34 |
+
+Reducing the CSV block did not improve this control; no batch-size change is
+kept. These single-build attribution trials do not supersede the three-pair
+acceptance result and do not explain its repeated-workload RSS regression.
+The follow-up traces the complete five-workload sequence before choosing a fix.
+
+
+### Core series-batch follow-up
+
+A separate diagnostic pair traces process high-water growth through all five
+workloads. Baseline `78e1ef4` retains its 32-series default; candidate `5ed1a6e`
+uses the existing `FRED_GOLD_SERIES_BATCH_SIZE=16` override. The exported candidate
+code is unchanged; the protected wrapper records the candidate-only override.
+All 59 table counts/hashes match for every workload. Baseline peak is 481.06 MiB;
+candidate peak is 418.28 MiB, about 13.1% lower. Both peaks stay flat after their
+bootstrap core writes through the final full build. Full-build timing is 95.386
+versus 97.311 seconds in this instrumented pair; it is attribution evidence,
+not a replacement for three alternating acceptance pairs.
+
+The measured follow-up changes the default series bound from 32 to 16 while
+preserving the existing override and executor concurrency. Regression cases in
+Python and Polars first reproduce the larger live builder input, then require
+the smaller bound and exact equality against a 32-series full reference. Smaller
+CSV blocks were rejected; the native COPY implementation remains unchanged.
+Protected traces and code: `data/benchmarks/spec021_memory_trace/` and
+`data/benchmarks/spec021_memory/trace{,_worker}.py`. All owned databases were
+removed. A fresh committed-candidate three-pair comparison and full suite follow.
+
+
+## Final tuned candidate: three alternating pairs
+
+Frozen baseline `78e1ef4` versus candidate `f99ade9`, as of 2026-11-19.
+The capture again contains all 49 requested IDs, 452,573 Silver rows and 27
+metadata rows. Each pair uses one identical frozen seed. Every count and sorted
+SHA-256 hash matches across all 59 Gold data tables in all five workloads of
+all three pairs (15 workload comparisons). Forced full produces 5,130,897 rows.
+No test suite or attribution probe ran concurrently with these timed trials.
+
+| Workload | Baseline median (range), seconds | Tuned median (range), seconds | Median reduction |
+| --- | ---: | ---: | ---: |
+| Checkpoint bootstrap | 90.085 (89.333–94.590) | 91.220 (90.371–91.856) | -1.3% |
+| Unchanged | 6.610 (5.373–9.696) | 3.139 (2.988–3.690) | 52.5% |
+| Append | 6.791 (5.489–7.084) | 3.326 (3.145–3.855) | 51.0% |
+| Historical revision | 7.387 (6.211–9.387) | 4.747 (4.535–5.385) | 35.7% |
+| Forced full | 95.107 (93.109–96.860) | 94.339 (93.222–95.821) | 0.8% |
+
+| Worker peak RSS | Median MiB | Range MiB |
+| --- | ---: | ---: |
+| Baseline | 484.28 | 468.19–487.70 |
+| Candidate | 392.41 | 392.11–409.62 |
+
+The tuned candidate reduces median worker peak RSS by 19.0% and full-build
+time by 0.8%; both pass their 10% regression budgets. Unchanged and append pass
+the proposed 50% routine timing target. **Historical revision improves 35.7%,
+so the combined performance gate remains false.** No threshold was relaxed.
+The first baseline unchanged sample (9.696 seconds) is retained in the reported
+range; comparisons use medians of every trial, not selected best samples.
+
+These bounded results justify the implemented throughput and memory changes;
+they do not certify the production-volume target. Historical revision throughput
+and a full-capacity comparison remain follow-ups. The warehouse is approximately
+98.48 GiB and does not fit a safe local full clone within available scratch space.
+
+Protected manifest, per-worker reports, profiles and exact exported sources:
+`data/benchmarks/spec021_gold_tuned/`. The command is reproducible from the
+repository root after selecting the same protected source/target settings and
+recreating the local cohort list:
+
+```bash
+python scripts/benchmark_postgres_gold.py \
+  --baseline-ref 78e1ef4d5188d4ddc87a305a28d39b556fb02e4e \
+  --candidate-ref f99ade98daf9a101718fe2d1662cc2b05f477c51 \
+  --series-file data/benchmarks/spec021-cohort.json \
+  --as-of 2026-11-19 --repeats 3 \
+  --output-dir data/benchmarks/spec021-gold-reproduction
+```
+
+The local cohort extends the established 17 IDs with AAPL, MSFT, NVDA, AMZN,
+META, GOOGL, JPM and XOM, each with `adjClose`, `close`, `divCash`, `splitFactor`.
+Real source histories can evolve. The protected manifest records the capture
+inventory and snapshot ID; the temporary seed is removed during cleanup. Exact
+input replay later requires a retained source backup/snapshot. Credentials and
+source snapshots are not committed.
+All comparison databases were removed. The source capture was read-only and
+no provider request, live schema change, worker restart or schedule edit occurred.
+
+
+## Final regression and delivery verification
+
+The complete local suite passes: **2,286 passed, 1 skipped** in 209.16 seconds.
+The sole skip is optional PySpark, which is unavailable locally. Eighteen
+pre-existing `datetime.utcnow` deprecation warnings remain in backfill tests.
+The suite explicitly supplies a UUID-owned disposable PostgreSQL target for
+optional Dagster/ECB integration checks; ordinary PostgreSQL fixtures create
+and remove their own databases. No live warehouse test target is used.
+
+All 14 changed Python files pass Ruff lint and formatting; dependency consistency,
+12 new relative documentation links, credential canaries and benchmark cleanup
+checks pass. The real root `worker.env` remains ignored with mode 0600. Remote
+main still matches the measured baseline. Windows CI and representative full-scale
+performance remain outside local verification. The revision timing gate remains
+unmet, as recorded above; passing correctness checks do not override it.
+
+
+### Hosted CI execution block
+
+GitHub Actions did not execute: all hosted jobs have no runner steps. The PostgreSQL job annotation reports failed account payments or an insufficient spending limit. Resolve repository/account Billing and plans, then rerun CI; this is an external execution block, not a test result. Windows and hosted CI remain unverified.

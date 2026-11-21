@@ -73,6 +73,7 @@ class CoreRefresh:
     config_hash: str
     previous: dict
     state: dict = field(default_factory=dict)
+    reason: str = "incremental"
 
     @property
     def series_ids(self):
@@ -95,18 +96,27 @@ def plan_refresh(warehouse, *, full, mode):
         previous = checkpoint.get("state", {})
         if not isinstance(previous, dict):
             previous = {}
-        rebuild = (
-            full
-            or checkpoint.get("config_hash") != config_hash
-            or not isinstance(previous.get("daily_tail"), dict)
-        )
+        if full:
+            reason = "forced_full"
+        elif not checkpoint:
+            reason = "missing_checkpoint"
+        elif checkpoint.get("config_hash") != config_hash:
+            reason = "configuration_changed"
+        elif not isinstance(previous.get("daily_tail"), dict):
+            reason = "missing_daily_tail"
+        else:
+            reason = "incremental" if touched else "unchanged"
+        rebuild = reason not in {"incremental", "unchanged"}
+        measurement.attributes["reason"] = reason
         measurement.count("series_count", len(touched))
-    plan = CoreRefresh(rebuild, touched, new_watermark, config_hash, previous)
+    plan = CoreRefresh(
+        rebuild, touched, new_watermark, config_hash, previous, reason=reason
+    )
     return plan
 
 
 def refresh_features(warehouse, plan, *, mode, builders, series_ids, max_date):
-    from collections import defaultdict
+    from collections import Counter, defaultdict
     from fred_pipeline.writer.core_incremental import (
         CannotResume,
         daily_suffix,
@@ -122,9 +132,9 @@ def refresh_features(warehouse, plan, *, mode, builders, series_ids, max_date):
     daily_tail = {} if plan.full else dict(plan.previous["daily_tail"])
     old_tail = dict(daily_tail)
     retreat = bool(previous_date and (not max_date or max_date < previous_date))
-    batch_size = max(1, int(os.environ.get("FRED_GOLD_SERIES_BATCH_SIZE", "32")))
+    batch_size = max(1, int(os.environ.get("FRED_GOLD_SERIES_BATCH_SIZE", "16")))
 
-    with span("gold.core_features") as measurement:
+    with span("gold.core_features", reason=plan.reason) as measurement:
         measurement.count("series_count", len(changed))
         if not changed and not plan.full:
             measurement.outcome("unchanged")
@@ -177,17 +187,27 @@ def refresh_features(warehouse, plan, *, mode, builders, series_ids, max_date):
             )
             updates = []
             append = {}
+            reasons = Counter()
             for sid in batch:
                 checkpoint = checkpoints.get(sid, {})
                 state = checkpoint.get("state", {})
-                if (
-                    not plan.full
-                    and checkpoint.get("config_hash") == plan.config_hash
-                    and state.get("resumable")
-                    and state.get("frontier")
-                    and plan.touched[sid] > state["frontier"]
-                ):
+                if plan.full:
+                    reason = plan.reason
+                elif not checkpoint:
+                    reason = "missing_checkpoint"
+                elif checkpoint.get("config_hash") != plan.config_hash:
+                    reason = "configuration_changed"
+                elif not state.get("resumable") or not state.get("frontier"):
+                    reason = "not_resumable"
+                elif plan.touched[sid] <= state["frontier"]:
+                    reason = "historical_revision"
+                else:
+                    reason = "append"
                     append[sid] = state
+                reasons[reason] += 1
+            for reason, count in reasons.items():
+                with span("gold.core_resume_plan", reason=reason) as selection:
+                    selection.count("series_count", count)
             read_starts = {sid: plan.touched[sid] for sid in append}
             rows = warehouse._read_gold_latest_subset(
                 series_ids=batch, start_dates=read_starts
@@ -245,7 +265,8 @@ def refresh_features(warehouse, plan, *, mode, builders, series_ids, max_date):
                         with span("gold.core_append", series_id=sid):
                             outputs = resume_series(raw, state, mode, old_rank)
                     except CannotResume:
-                        raw = warehouse._read_gold_latest_subset(series_ids=[sid])
+                        with span("gold.core_resume_fallback", reason="invalid_append"):
+                            raw = warehouse._read_gold_latest_subset(series_ids=[sid])
                     else:
                         # This prefix point is only a carry seed; its date is
                         # before the emitted suffix, so it cannot invent a raw row.

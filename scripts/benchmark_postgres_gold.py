@@ -9,9 +9,11 @@ import argparse
 from datetime import date, datetime, timedelta, timezone
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import resource
+import re
 import shutil
 import statistics
 import subprocess
@@ -40,6 +42,139 @@ SERIES = [
 ]
 EXCLUDED = {"build_watermark", "incremental_checkpoint"}
 PREFIX = "fred_bench018_"
+WORKLOADS = ("upgrade", "unchanged", "append", "revision", "full")
+
+
+def resolve_revision(ref):
+    return subprocess.check_output(
+        ["git", "rev-parse", "--verify", "--end-of-options", ref + "^{commit}"],
+        text=True,
+        stderr=subprocess.DEVNULL,
+    ).strip()
+
+
+def load_cohort(path):
+    values = list(SERIES) if path is None else json.loads(Path(path).read_text())
+    if (
+        not isinstance(values, list)
+        or not values
+        or len(values) > 256
+        or any(
+            not isinstance(v, str)
+            or not v
+            or len(v) > 300
+            or v != v.strip()
+            or any(c in v for c in ("\n", "\r", "\0"))
+            for v in values
+        )
+        or len(set(values)) != len(values)
+        or "DGS10" not in values
+    ):
+        raise ValueError("Cohort must contain unique nonempty IDs including DGS10")
+    return values
+
+
+def target_dsn(source_dsn, env_name):
+    if env_name is None:
+        return source_dsn
+    if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", env_name) or not os.environ.get(
+        env_name
+    ):
+        raise ValueError("Benchmark target must name a populated environment variable")
+    return os.environ[env_name]
+
+
+def reset_bootstrap_progress(warehouse):
+    """Owned worker only: retain Gold data but force genuine checkpoint bootstrap."""
+    warehouse.conn.execute("DELETE FROM gold_incremental_checkpoint")
+    warehouse.conn.execute("DELETE FROM gold_build_watermark")
+    warehouse.conn.commit()
+
+
+def summarize_samples(samples, target_reduction_percent=50, max_regression_percent=10):
+    """Output parity is mandatory; timings only certify the declared cohort."""
+    if (
+        not samples
+        or not 0 <= target_reduction_percent < 100
+        or not 0 <= max_regression_percent <= 100
+    ):
+        raise ValueError("Invalid benchmark samples or gate thresholds")
+    timings = {
+        label: {name: [] for name in WORKLOADS} for label in ("baseline", "candidate")
+    }
+    peaks = {label: [] for label in timings}
+    for sample in samples:
+        try:
+            for label in timings:
+                workloads = sample[label]["workloads"]
+                if set(workloads) != set(WORKLOADS):
+                    raise ValueError("Incomplete workload comparison")
+                for name in WORKLOADS:
+                    seconds = workloads[name]["seconds"]
+                    if (
+                        type(seconds) not in (int, float)
+                        or not math.isfinite(seconds)
+                        or seconds <= 0
+                    ):
+                        raise ValueError("Invalid workload duration")
+                    timings[label][name].append(seconds)
+                    outputs = workloads[name]["outputs"]
+                    if not isinstance(outputs, dict) or any(
+                        not isinstance(v, dict)
+                        or type(v.get("rows")) is not int
+                        or v["rows"] < 0
+                        or not isinstance(v.get("sha256"), str)
+                        or not re.fullmatch(r"[a-f0-9]{64}", v["sha256"])
+                        for v in outputs.values()
+                    ):
+                        raise ValueError("Invalid Gold output evidence")
+                    if (
+                        not outputs
+                        or outputs != sample["baseline"]["workloads"][name]["outputs"]
+                    ):
+                        raise ValueError("Gold output mismatch")
+                peak = sample[label].get("worker_peak_rss_bytes")
+                if type(peak) in (int, float) and math.isfinite(peak) and peak > 0:
+                    peaks[label].append(peak)
+        except (KeyError, TypeError) as exc:
+            raise ValueError("Incomplete benchmark record") from exc
+    medians = {
+        label: {name: statistics.median(v) for name, v in values.items()}
+        for label, values in timings.items()
+    }
+    reductions = {
+        name: 100 * (1 - medians["candidate"][name] / medians["baseline"][name])
+        for name in ("unchanged", "append", "revision")
+    }
+    full_regression = 100 * (
+        medians["candidate"]["full"] / medians["baseline"]["full"] - 1
+    )
+    rss_regression = (
+        100
+        * (
+            statistics.median(peaks["candidate"]) / statistics.median(peaks["baseline"])
+            - 1
+        )
+        if all(len(v) == len(samples) for v in peaks.values())
+        else None
+    )
+    return {
+        "sample_count": len(samples),
+        "basis": "declared_cohort_not_production_verification",
+        "median_seconds": medians,
+        "ranges_seconds": {
+            label: {name: [min(v), max(v)] for name, v in values.items()}
+            for label, values in timings.items()
+        },
+        "routine_reduction_percent": reductions,
+        "full_regression_percent": full_regression,
+        "rss_regression_percent": rss_regression,
+        "targets_passed": len(samples) >= 3
+        and all(v >= target_reduction_percent for v in reductions.values())
+        and full_regression <= max_regression_percent
+        and rss_regression is not None
+        and rss_regression <= max_regression_percent,
+    }
 
 
 def save(path, value):
@@ -84,7 +219,7 @@ class OwnedDatabases:
             self.drop(name)
 
 
-def copy_snapshot(source_dsn, target_dsn, series_ids):
+def copy_snapshot(source_dsn, target_dsn, series_ids, max_rows=1_000_000):
     result = {}
     with psycopg.connect(source_dsn) as source, psycopg.connect(target_dsn) as target:
         source.read_only = True
@@ -93,9 +228,23 @@ def copy_snapshot(source_dsn, target_dsn, series_ids):
         result["snapshot"] = source.execute(
             "SELECT txid_current_snapshot()::text"
         ).fetchone()[0]
+        rows = source.execute(
+            "SELECT COUNT(*) FROM silver.fred_observation WHERE series_id=ANY(%s)",
+            (series_ids,),
+        ).fetchone()[0]
+        if rows > max_rows:
+            raise ValueError("Source cohort exceeds the bounded benchmark row limit")
         for schema, table, ids in (
             ("silver", "fred_observation", series_ids),
-            ("meta", "fred_series", series_ids + ["SPY", "RSP"]),
+            (
+                "meta",
+                "fred_series",
+                sorted(
+                    set(series_ids)
+                    | {s.partition(":")[0] for s in series_ids}
+                    | {"SPY", "RSP"}
+                ),
+            ),
         ):
             columns = [
                 row[0]
@@ -125,6 +274,11 @@ def copy_snapshot(source_dsn, target_dsn, series_ids):
             ).fetchone()[0]
             result[f"{schema}.{table}"] = count
             target.execute(sql.SQL("ANALYZE {}").format(relation))
+        result["captured_series_rows"] = dict(
+            target.execute(
+                "SELECT series_id, COUNT(*) FROM silver.fred_observation GROUP BY series_id ORDER BY series_id"
+            ).fetchall()
+        )
     return result
 
 
@@ -211,11 +365,10 @@ def worker(args):
     )
     report = {"initialization_seconds": time.perf_counter() - started, "workloads": {}}
     try:
-        for workload in (
-            ["prepare"]
-            if args.prepare
-            else ["upgrade", "unchanged", "append", "revision", "full"]
-        ):
+        if not args.prepare:
+            reset_bootstrap_progress(warehouse)
+            report["bootstrap_checkpoints_cleared"] = True
+        for workload in ["prepare"] if args.prepare else WORKLOADS:
             mutate(warehouse, workload)
             collector = PerformanceCollector(output_dir=args.output_dir, detailed=True)
             with collector.activate():
@@ -236,6 +389,17 @@ def worker(args):
                     if a["name"].startswith("gold")
                 },
                 "outputs": output_hashes(warehouse._pg_conn),
+                "core_diagnostics": [
+                    {"name": s["name"], "attributes": s["attributes"]}
+                    for s in profile["spans"]
+                    if s["name"]
+                    in {
+                        "gold.core_change_detection",
+                        "gold.core_resume_plan",
+                        "gold.core_resume_fallback",
+                    }
+                ],
+                "diagnostic_samples_truncated": profile["span_samples_truncated"],
             }
             save(args.worker_output, report)
             print(
@@ -273,14 +437,28 @@ def run(args):
     settings = resolve_postgres_settings(
         load_warehouse_config(environment="dev").backends["postgres"]
     )
+    series = load_cohort(args.series_file)
+    commits = {
+        label: resolve_revision(ref)
+        for label, ref in (
+            ("baseline", args.baseline_ref),
+            ("candidate", args.candidate_ref),
+        )
+    }
+    source_dsn = os.environ.get("FRED_BENCHMARK_SOURCE_DSN") or settings.dsn
+    destination_dsn = target_dsn(settings.dsn, args.target_dsn_env)
     databases = OwnedDatabases(
-        psycopg.conninfo.make_conninfo(settings.dsn, dbname="postgres")
+        psycopg.conninfo.make_conninfo(destination_dsn, dbname="postgres")
     )
     result = {
         "baseline_ref": args.baseline_ref,
         "candidate_ref": args.candidate_ref,
+        "baseline_commit": commits["baseline"],
+        "candidate_commit": commits["candidate"],
         "as_of": args.as_of,
-        "series": SERIES,
+        "series": series,
+        "target_configured_separately": args.target_dsn_env is not None,
+        "scope": "bounded_declared_cohort",
         "samples": [],
     }
     sources = {}
@@ -289,16 +467,14 @@ def run(args):
         ("candidate", args.candidate_ref),
     ):
         sources[label] = args.output_dir / label
-        export_source(ref, sources[label])
+        export_source(commits[label], sources[label])
 
     def launch(label, database, output, prepare=False):
         env = dict(
             os.environ,
             PYTHONPATH=str((sources[label] / "src").resolve()),
             FRED_BENCHMARK_SOURCE=str((sources[label] / "src").resolve()),
-            FRED_CODE_REVISION=args.baseline_ref
-            if label == "baseline"
-            else args.candidate_ref,
+            FRED_CODE_REVISION=commits[label],
             FRED_BENCHMARK_DSN=databases.dsn(database),
             FRED_NOTIFY_ON="never",
         )
@@ -349,7 +525,7 @@ def run(args):
             ),
             check=True,
         )
-        result["snapshot"] = copy_snapshot(settings.dsn, databases.dsn(seed), SERIES)
+        result["snapshot"] = copy_snapshot(source_dsn, databases.dsn(seed), series)
         save(args.output_dir / "results.json", result)
         result["seed_preparation"] = launch(
             "baseline", seed, args.output_dir / "seed.json", prepare=True
@@ -376,19 +552,22 @@ def run(args):
                     raise AssertionError(f"Output mismatch in {workload}")
             result["samples"].append(sample)
             save(args.output_dir / "results.json", result)
-        result["median_seconds"] = {
-            label: {
-                workload: statistics.median(
-                    s[label]["workloads"][workload]["seconds"]
-                    for s in result["samples"]
-                )
-                for workload in result["samples"][0][label]["workloads"]
-            }
-            for label in ("baseline", "candidate")
-        }
+        result["performance_gate"] = summarize_samples(
+            result["samples"],
+            args.target_reduction_percent,
+            args.max_regression_percent,
+        )
+        result["median_seconds"] = result["performance_gate"]["median_seconds"]
         result["finished_at"] = datetime.now(timezone.utc).isoformat()
         save(args.output_dir / "results.json", result)
         print(json.dumps(result["median_seconds"]), flush=True)
+        if (
+            args.require_performance_targets
+            and not result["performance_gate"]["targets_passed"]
+        ):
+            raise RuntimeError(
+                "Cohort performance targets were not met; inspect results.json"
+            )
     finally:
         databases.close()
 
@@ -400,6 +579,22 @@ if __name__ == "__main__":
     parser.add_argument("--candidate-ref", default="a7deae3")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--as-of", required=True)
+    parser.add_argument(
+        "--series-file",
+        type=Path,
+        help="JSON list of IDs, including DGS10; defaults to the established cohort",
+    )
+    parser.add_argument(
+        "--target-dsn-env",
+        help="Protected environment variable for the disposable target; source remains read-only",
+    )
+    parser.add_argument("--target-reduction-percent", type=float, default=50)
+    parser.add_argument("--max-regression-percent", type=float, default=10)
+    parser.add_argument(
+        "--require-performance-targets",
+        action="store_true",
+        help="Fail unless at least three paired trials meet every cohort timing/RSS target",
+    )
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--prepare", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--worker-output", type=Path, help=argparse.SUPPRESS)
@@ -407,4 +602,16 @@ if __name__ == "__main__":
     args.output_dir = args.output_dir.resolve()
     if args.repeats < 1:
         parser.error("repeats must be positive")
+    if (
+        not 0 <= args.target_reduction_percent < 100
+        or not 0 <= args.max_regression_percent <= 100
+        or (args.require_performance_targets and args.repeats < 3)
+    ):
+        parser.error(
+            "Timing gates require valid percentages and at least three repeats"
+        )
+    try:
+        date.fromisoformat(args.as_of)
+    except ValueError:
+        parser.error("as-of must be an ISO date")
     worker(args) if args.worker else run(args)

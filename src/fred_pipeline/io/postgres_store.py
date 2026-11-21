@@ -508,7 +508,34 @@ class PostgresWarehouse:
             return self._insert(table, df.to_dicts(), upsert_keys=upsert_keys)
         rel = _relation_from_flat(table)
         cols = list(df.columns)
-        self._copy_rows(rel, cols, df.iter_rows())
+        import polars as pl
+
+        scalar = {pl.String, pl.Null, pl.Boolean, pl.Date, pl.Float32, pl.Float64}
+        columnar = all(t in scalar or t.is_integer() for t in df.dtypes)
+        try:
+            if columnar:
+                # Keep Python row adaptation for unsupported/nested/temporal
+                # types. Float32 must widen before CSV to preserve the exact
+                # Python float value; booleans retain _encode's integer form.
+                casts = [
+                    pl.col(name).cast(pl.Int8 if typ == pl.Boolean else pl.Float64)
+                    for name, typ in df.schema.items()
+                    if typ in (pl.Boolean, pl.Float32)
+                ]
+                encoded = df.with_columns(casts) if casts else df
+                command = (
+                    f"COPY {rel} ({_pg_column_list(cols)}) FROM STDIN (FORMAT CSV)"
+                )
+                with self._pg_conn.cursor() as cur, cur.copy(command) as copy:
+                    # Bound CSV materialization and keep COPY writes on the
+                    # owning thread. Empty strings are quoted; nulls are not.
+                    for batch in encoded.iter_slices(n_rows=32768):
+                        copy.write(batch.write_csv(include_header=False))
+            else:
+                self._copy_rows(rel, cols, df.iter_rows())
+        except Exception:
+            self._rollback_unless_deferred()
+            raise
         if not self._defer_commits:
             self._pg_conn.commit()
         return df.height
