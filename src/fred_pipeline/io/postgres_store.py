@@ -10,8 +10,10 @@ from __future__ import annotations
 import datetime as _dt
 import hashlib
 import logging
+import os
 import re
 from collections.abc import Iterable, Mapping, Sequence
+from contextlib import nullcontext
 from itertools import chain
 from types import TracebackType
 from typing import TYPE_CHECKING, Any
@@ -106,6 +108,19 @@ _FLAT_TABLE_RE = re.compile(
 _NAMED_PARAM = re.compile(r"(?<!:):([A-Za-z_][A-Za-z0-9_]*)")
 
 
+def _gold_sql_span(statement: str):
+    """Optionally expose sanitized SQL-operation timing for Gold diagnosis."""
+
+    if os.getenv("FRED_GOLD_SQL_PROFILE") != "1":
+        return nullcontext(None)
+    operation = (
+        statement.lstrip().split(None, 1)[0].lower() if statement.strip() else "other"
+    )
+    if operation not in {"delete", "insert", "select", "update"}:
+        operation = "other"
+    return span(f"gold.sql_{operation}")
+
+
 class _CursorResult:
     def __init__(self, cursor: Any):
         self._cursor = cursor
@@ -128,7 +143,8 @@ class _PostgresConnAdapter:
         sql, params = self._warehouse._adapt_sql(sql, params)
         cur = self._warehouse._pg_conn.cursor()
         try:
-            cur.execute(sql, params or None)
+            with _gold_sql_span(sql):
+                cur.execute(sql, params or None)
         except Exception:
             self._warehouse._rollback_unless_deferred()
             raise
@@ -142,7 +158,8 @@ class _PostgresConnAdapter:
         sql, _ = self._warehouse._adapt_sql(sql, params_seq[0])
         cur = self._warehouse._pg_conn.cursor()
         try:
-            cur.executemany(sql, list(params_seq))
+            with _gold_sql_span(sql):
+                cur.executemany(sql, list(params_seq))
         except Exception:
             self._warehouse._rollback_unless_deferred()
             raise
@@ -598,9 +615,12 @@ class PostgresWarehouse:
         if not self._defer_commits:
             self._log_query(sql, caller=caller)
         sql, params = self._adapt_sql(sql, params)
-        with self._pg_conn.cursor() as cur:
+        with _gold_sql_span(sql) as measurement, self._pg_conn.cursor() as cur:
             cur.execute(sql, params or None)
-            return [dict(row) for row in cur.fetchall()]
+            rows = [dict(row) for row in cur.fetchall()]
+            if measurement is not None:
+                measurement.count("rows", len(rows))
+        return rows
 
     def _log_query(self, sql: str, *, caller: str = "") -> None:
         query_hash = hashlib.sha256(sql.encode("utf-8")).hexdigest()

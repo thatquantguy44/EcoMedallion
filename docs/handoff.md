@@ -7,51 +7,65 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Published the complete bounded Gold implementation and evidence in PR #117, verified clean synchronization and all disposable database cleanup, then diagnosed the immediate hosted CI failures through the job annotation.
-Stopping point: PR #117 is open and unmerged; all local verification is complete. Hosted CI did not start because GitHub reports failed account payments or an insufficient spending limit. No runner steps executed, so Windows/hosted checks remain unverified. Bounded revision timing still misses 50%; production-volume performance remains unverified.
-Highest priority: Review bounded Gold throughput changes and remaining performance targets
-Next pickup: Resolve the GitHub Actions account billing/spending-limit block and rerun PR #117 CI, then review the implementation and remaining historical revision/full-scale performance targets. Preserve dataset readiness thresholds and continue the separately tracked source-quality repairs.
-Verification: Local suite: 2,286 passed, one optional PySpark skip and 18 existing warnings. Three tuned pairs match all 59 Gold tables across all five workloads, with 52.5% unchanged, 51.0% append, 35.7% revision and 19.0% worker RSS reductions; full time approximately flat. All lint/format/dependency/link/credential/handoff checks pass and owned benchmark/test databases are removed. GitHub job metadata has empty runner/steps; its failure annotation explicitly names account payments/spending limit. No code change or billing modification was made to address this external block.
+Work performed: Added a bounded historical-revision attribution mode to the PostgreSQL Gold benchmark, with exclusive phase totals and opt-in sanitized SQL operation spans.
+Stopping point: PR #117 is merged as 5990ec5; hosted CI remains unavailable by decision. The profiler is ready for a fresh three-repeat bounded diagnostic, while revision still misses its 50% target and production-volume performance remains unverified.
+Highest priority: Profile historical Gold revision throughput
+Next pickup: Run the three-pair `--revision-attribution` diagnostic against the captured cohort, inspect direct phase and SQL-operation costs, then optimize only a measured bottleneck.
+Verification: Focused benchmark and throughput checks: 20 passed, 7 optional PostgreSQL checks skipped because the local service is unavailable; lint, format and handoff structure pass. Earlier three-pair output parity and timing evidence is carried forward; this new diagnostic has not yet run.
 
 ## Next up
 
-1. Review bounded Gold throughput changes and remaining performance targets
-   Resolve the GitHub Actions billing/spending-limit execution block and rerun
-   PR #117 CI. Revision throughput and representative full-scale timing/RSS
-   still need the documented acceptance work and suitable target capacity.
-2. Resolve backend dataset readiness failures
-   Repair stale benchmark/research groups, factors ending in 2023 and empty
-   staleness metadata. Preserve readiness thresholds and stopped ECB schedules.
-3. Complete remaining production deployment and provider follow-ups
-   Preserve PCEPI/PCEPILFE, FOMC calendar, supervision/monitoring and merge-policy
-   requirements. Power BI authoring and gateway validation await access.
+1. Profile historical Gold revision throughput
+   Run the bounded three-pair attribution diagnostic before selecting another
+   optimization. Hosted CI is deferred by decision; it is not the current step.
+2. Improve historical Gold revision throughput
+   Make a scoped change only after the profile establishes the dominant cost,
+   then repeat all-output paired comparisons against the accepted baseline.
+3. Verify representative production-volume latency and memory
+   Use a target with sufficient source, clone, index, WAL and temporary capacity;
+   bounded cohort results do not establish production-scale acceptance.
+4. Resolve backend dataset readiness failures and deferred hosted verification
+   Preserve readiness thresholds and stopped ECB schedules; rerun hosted CI,
+   including Windows native imports, only when account capacity is restored.
 
 ## Generated context
 
 <!-- handoff-context:start -->
 {
   "changed_paths": [
+    "docs/benchmarking.md",
     "docs/handoff.md",
-    "specs/spec021/results.md",
-    "tasks/postgres_gold_throughput.md"
+    "scripts/benchmark_postgres_gold.py",
+    "src/fred_pipeline/io/postgres_store.py",
+    "tasks/postgres_gold_throughput.md",
+    "tests/test_gold_benchmark_gates.py",
+    "tests/test_performance_postgres.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "85d46dec3e54b18ad0fe5b3fd55a2cf28594ee76",
-  "project_digest": "63bfc593ae33aff3a8afb9d11ee64d4f62c6de9020b1e24eb9b0ce4be9027089",
+  "prior_head": "5990ec57c03225b474445923da8668a79672791d",
+  "project_digest": "22c8167ea6a6ced727c51e1d1efdb9e107dc25be503808516a6f90f256f4a9d7",
   "recent_commits": [
-    "85d46dec3e54b18ad0fe5b3fd55a2cf28594ee76 docs: record bounded Gold performance results and acceptance limits",
-    "f99ade98daf9a101718fe2d1662cc2b05f477c51 perf: bound live core batches after measured RSS regression",
-    "5ed1a6e3a18a8297ffce2d9212533fdc3a3802ac perf: reuse validated calendars and append new dates",
-    "2e7f60522ab7e21c393b87ce85e2ccbb5dc12b03 perf: add reproducible Gold cohorts and comparison gates",
-    "8f6ebef8dea85f684d765c36267fdfd3180ef587 perf: stream rolling rows and release consumed Gold results"
+    "5990ec57c03225b474445923da8668a79672791d perf: reduce Gold refresh work and bound core memory (#117)",
+    "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)",
+    "c3d499f1d016355e649f9920929f96bb3915d91d chore: move worker environment and example to project root (#114)",
+    "76fad2984d4e87411714d2adc1248f4bff6611e0 Configure persistent Power BI destinations and dedicated read-only workers (#113)",
+    "fc72e2dffc6d5d555c2c5b387c88fd894d9110ef feat: export each Power BI report to configurable destinations (#112)"
   ],
-  "reviewed_digest": "faa81d35d5154773d3b3aa7cf9277039370f71c3cb7c9137a60fce2232d6d071",
+  "reviewed_digest": "49419a710eec3b8b59dbd8d9bd8b638d7ee0e7f6695ccd719c93c89372e2a296",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-22T00:48:49Z | revision-attribution-instrumentation
+
+Work performed: Added a bounded historical-revision attribution mode to the PostgreSQL Gold benchmark, with exclusive phase totals and opt-in sanitized SQL operation spans.
+Stopping point: PR #117 is merged as 5990ec5; hosted CI remains unavailable by decision. The profiler is ready for a fresh three-repeat bounded diagnostic, while revision still misses its 50% target and production-volume performance remains unverified.
+Highest priority: Profile historical Gold revision throughput
+Next pickup: Run the three-pair `--revision-attribution` diagnostic against the captured cohort, inspect direct phase and SQL-operation costs, then optimize only a measured bottleneck.
+Verification: Focused benchmark and throughput checks: 20 passed, 7 optional PostgreSQL checks skipped because the local service is unavailable; lint, format and handoff structure pass. Earlier three-pair output parity and timing evidence is carried forward; this new diagnostic has not yet run.
 
 ### Checkpoint 2026-11-19T20:11:25Z | spec021-hosted-ci-block
 

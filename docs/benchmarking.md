@@ -119,6 +119,16 @@ python scripts/benchmark_postgres_gold.py \
   --output-dir data/benchmarks/gold-throughput-wider
 ```
 
+To diagnose a historical-revision bottleneck before choosing another
+optimization, add `--revision-attribution`. It records mutually exclusive,
+direct-child Gold phases and optional PostgreSQL operation spans for the
+revision workload only. SQL spans contain the operation name and returned-row
+count where applicable; they never contain SQL text, parameters or credentials.
+This is diagnostic instrumentation, not timing-acceptance evidence: do not
+compare its wall times with uninstrumented trials or use it with
+`--require-performance-targets`. When comparing an older baseline that predates
+the instrumentation, use only the candidate's attribution to locate work.
+
 Create the cohort file locally and keep private selections untracked. Source
 defaults to the development warehouse; `FRED_BENCHMARK_SOURCE_DSN` can select a
 dedicated source identity with SELECT on Silver and metadata. Capture is always
