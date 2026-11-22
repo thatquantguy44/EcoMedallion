@@ -34,10 +34,13 @@ The 50% production-volume speed target remains unproven until measured.
 
 Remaining performance acceptance:
 
-- [ ] Profile historical revision throughput with mutually exclusive Gold phases
-  and sanitized operation spans before selecting another optimization. The
-  diagnostic run is not acceptance timing evidence.
-- [ ] Improve historical revision throughput to the proposed 50% target.
+- [x] Profile historical revision throughput with mutually exclusive Gold phases
+  and sanitized operation spans. Three alternating candidate diagnostics match
+  all 59 Gold tables in all five workloads; terminal writes are the largest
+  direct revision phase (0.825-second median), not acceptance timing evidence.
+- [ ] Improve historical revision throughput to the proposed 50% target by
+  characterizing whether terminal rolling-table rows are avoidably recomputed or
+  rewritten after a DGS10 revision, then preserving exact recovery behavior.
 - [ ] Verify representative production-volume latency and memory on a target
   with enough capacity; bounded evidence does not establish that result.
 - [ ] Revisit the GitHub Actions account billing/spending-limit block and rerun

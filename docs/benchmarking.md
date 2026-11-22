@@ -104,14 +104,14 @@ floor, not a guarantee that every allowed cohort fits the database volume.
 Plan source, seed, one worker clone, indexes, WAL and temporary space separately.
 
 ```bash
-python scripts/benchmark_postgres_gold.py \
+PYTHONPATH=src python scripts/benchmark_postgres_gold.py \
   --baseline-ref <baseline-commit> --candidate-ref <candidate-commit> \
   --as-of YYYY-MM-DD --repeats 3 \
   --output-dir data/benchmarks/gold-throughput
 
 # Optional: a JSON list of complete series histories and a separately configured
 # disposable PostgreSQL target. Both connections remain in protected settings.
-python scripts/benchmark_postgres_gold.py \
+PYTHONPATH=src python scripts/benchmark_postgres_gold.py \
   --baseline-ref <baseline-commit> --candidate-ref <candidate-commit> \
   --series-file data/benchmarks/cohort.json \
   --target-dsn-env FRED_BENCHMARK_TARGET_DSN \

@@ -7,24 +7,22 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Added a bounded historical-revision attribution mode to the PostgreSQL Gold benchmark, with exclusive phase totals and opt-in sanitized SQL operation spans.
-Stopping point: PR #117 is merged as 5990ec5; hosted CI remains unavailable by decision. The profiler is ready for a fresh three-repeat bounded diagnostic, while revision still misses its 50% target and production-volume performance remains unverified.
-Highest priority: Profile historical Gold revision throughput
-Next pickup: Run the three-pair `--revision-attribution` diagnostic against the captured cohort, inspect direct phase and SQL-operation costs, then optimize only a measured bottleneck.
-Verification: Focused benchmark and throughput checks: 20 passed, 7 optional PostgreSQL checks skipped because the local service is unavailable; lint, format and handoff structure pass. Earlier three-pair output parity and timing evidence is carried forward; this new diagnostic has not yet run.
+Work performed: Completed three bounded historical-revision attribution pairs with exclusive Gold phase totals and sanitized SQL operation spans, identifying terminal writes as the largest direct phase.
+Stopping point: Terminal writes take a 0.825-second median of the 3.283-second candidate revision root; no optimization beyond the diagnostic instrumentation has been made. Revision still misses its 50% target and production-volume performance remains unverified.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Establish whether DGS10 historical revisions require every terminal rolling-table row, then remove only proven avoidable work and repeat clean uninstrumented all-output pairs.
+Verification: Three alternating diagnostic pairs match all 59 Gold tables in all five workloads on 452,573 Silver rows; candidate attribution is complete and run-owned databases are removed. Full suite: 2,268 passed, 59 skipped and 260 warnings in 186.73 seconds; lint, format and handoff structure pass.
 
 ## Next up
 
-1. Profile historical Gold revision throughput
-   Run the bounded three-pair attribution diagnostic before selecting another
-   optimization. Hosted CI is deferred by decision; it is not the current step.
-2. Improve historical Gold revision throughput
-   Make a scoped change only after the profile establishes the dominant cost,
-   then repeat all-output paired comparisons against the accepted baseline.
-3. Verify representative production-volume latency and memory
+1. Improve historical Gold revision throughput
+   Characterize the dependency and write contract for the measured terminal
+   rolling-table path before changing it; rerun uninstrumented paired output
+   comparisons after any scoped change.
+2. Verify representative production-volume latency and memory
    Use a target with sufficient source, clone, index, WAL and temporary capacity;
    bounded cohort results do not establish production-scale acceptance.
-4. Resolve backend dataset readiness failures and deferred hosted verification
+3. Resolve backend dataset readiness failures and deferred hosted verification
    Preserve readiness thresholds and stopped ECB schedules; rerun hosted CI,
    including Windows native imports, only when account capacity is restored.
 
@@ -35,29 +33,35 @@ Verification: Focused benchmark and throughput checks: 20 passed, 7 optional Pos
   "changed_paths": [
     "docs/benchmarking.md",
     "docs/handoff.md",
-    "scripts/benchmark_postgres_gold.py",
-    "src/fred_pipeline/io/postgres_store.py",
-    "tasks/postgres_gold_throughput.md",
-    "tests/test_gold_benchmark_gates.py",
-    "tests/test_performance_postgres.py"
+    "specs/spec021/README.md",
+    "specs/spec021/results.md",
+    "tasks/postgres_gold_throughput.md"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "5990ec57c03225b474445923da8668a79672791d",
-  "project_digest": "22c8167ea6a6ced727c51e1d1efdb9e107dc25be503808516a6f90f256f4a9d7",
+  "prior_head": "d3b32a16ab4a9afb76b3c05e323e8996d240a0f8",
+  "project_digest": "b86da028c6e1524d4773e1b8558be8e8106327b953ec318c877f24918f7345d9",
   "recent_commits": [
+    "d3b32a16ab4a9afb76b3c05e323e8996d240a0f8 perf: add revision workload attribution",
     "5990ec57c03225b474445923da8668a79672791d perf: reduce Gold refresh work and bound core memory (#117)",
     "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)",
     "c3d499f1d016355e649f9920929f96bb3915d91d chore: move worker environment and example to project root (#114)",
-    "76fad2984d4e87411714d2adc1248f4bff6611e0 Configure persistent Power BI destinations and dedicated read-only workers (#113)",
-    "fc72e2dffc6d5d555c2c5b387c88fd894d9110ef feat: export each Power BI report to configurable destinations (#112)"
+    "76fad2984d4e87411714d2adc1248f4bff6611e0 Configure persistent Power BI destinations and dedicated read-only workers (#113)"
   ],
-  "reviewed_digest": "49419a710eec3b8b59dbd8d9bd8b638d7ee0e7f6695ccd719c93c89372e2a296",
+  "reviewed_digest": "b559dfeb1033278cdbfb5e6ed274866c85663d97284b96fb13d4e9f05dce8c7d",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-22T01:25:36Z | revision-attribution-results
+
+Work performed: Completed three bounded historical-revision attribution pairs with exclusive Gold phase totals and sanitized SQL operation spans, identifying terminal writes as the largest direct phase.
+Stopping point: Terminal writes take a 0.825-second median of the 3.283-second candidate revision root; no optimization beyond the diagnostic instrumentation has been made. Revision still misses its 50% target and production-volume performance remains unverified.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Establish whether DGS10 historical revisions require every terminal rolling-table row, then remove only proven avoidable work and repeat clean uninstrumented all-output pairs.
+Verification: Three alternating diagnostic pairs match all 59 Gold tables in all five workloads on 452,573 Silver rows; candidate attribution is complete and run-owned databases are removed. Full suite: 2,268 passed, 59 skipped and 260 warnings in 186.73 seconds; lint, format and handoff structure pass.
 
 ### Checkpoint 2026-11-22T00:48:49Z | revision-attribution-instrumentation
 

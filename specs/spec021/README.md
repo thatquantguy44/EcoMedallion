@@ -63,7 +63,7 @@ bounded-batch conventions. No new dependencies or live schema changes.
 ```bash
 python -m pytest tests/test_gold_core_incremental.py tests/test_gold_dependencies.py
 python -m pytest tests/test_terminal_views.py
-python scripts/benchmark_postgres_gold.py --baseline-ref <base> \
+PYTHONPATH=src python scripts/benchmark_postgres_gold.py --baseline-ref <base> \
   --candidate-ref <candidate> --repeats 3 --as-of YYYY-MM-DD \
   --output-dir data/benchmarks/spec021
 python -m pytest
