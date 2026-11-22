@@ -32,10 +32,17 @@ Source: 98.48 GiB; local free capacity: approximately 33 GiB. Full-scale proof
 needs a suitable target; implementation and bounded real-data checks are verified.
 The 50% production-volume speed target remains unproven until measured.
 
-Remaining hosted verification and production performance acceptance:
+Remaining performance acceptance:
 
-- [ ] Resolve the GitHub Actions account billing/spending-limit block and rerun
-  hosted CI, including Windows native imports. No hosted job reached a test step.
-- [ ] Improve historical revision throughput to the proposed 50% target.
+- [x] Profile historical revision throughput with mutually exclusive Gold phases
+  and sanitized operation spans. Three alternating candidate diagnostics match
+  all 59 Gold tables in all five workloads; terminal writes are the largest
+  direct revision phase (0.825-second median), not acceptance timing evidence.
+- [ ] Improve historical revision throughput to the proposed 50% target by
+  characterizing whether terminal rolling-table rows are avoidably recomputed or
+  rewritten after a DGS10 revision, then preserving exact recovery behavior.
 - [ ] Verify representative production-volume latency and memory on a target
   with enough capacity; bounded evidence does not establish that result.
+- [ ] Revisit the GitHub Actions account billing/spending-limit block and rerun
+  hosted CI, including Windows native imports, when hosted verification resumes.
+  No hosted job reached a test step.

@@ -7,51 +7,69 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Published the complete bounded Gold implementation and evidence in PR #117, verified clean synchronization and all disposable database cleanup, then diagnosed the immediate hosted CI failures through the job annotation.
-Stopping point: PR #117 is open and unmerged; all local verification is complete. Hosted CI did not start because GitHub reports failed account payments or an insufficient spending limit. No runner steps executed, so Windows/hosted checks remain unverified. Bounded revision timing still misses 50%; production-volume performance remains unverified.
-Highest priority: Review bounded Gold throughput changes and remaining performance targets
-Next pickup: Resolve the GitHub Actions account billing/spending-limit block and rerun PR #117 CI, then review the implementation and remaining historical revision/full-scale performance targets. Preserve dataset readiness thresholds and continue the separately tracked source-quality repairs.
-Verification: Local suite: 2,286 passed, one optional PySpark skip and 18 existing warnings. Three tuned pairs match all 59 Gold tables across all five workloads, with 52.5% unchanged, 51.0% append, 35.7% revision and 19.0% worker RSS reductions; full time approximately flat. All lint/format/dependency/link/credential/handoff checks pass and owned benchmark/test databases are removed. GitHub job metadata has empty runner/steps; its failure annotation explicitly names account payments/spending limit. No code change or billing modification was made to address this external block.
+Work performed: Completed three bounded historical-revision attribution pairs with exclusive Gold phase totals and sanitized SQL operation spans, identifying terminal writes as the largest direct phase.
+Stopping point: Terminal writes take a 0.825-second median of the 3.283-second candidate revision root; no optimization beyond the diagnostic instrumentation has been made. Revision still misses its 50% target and production-volume performance remains unverified.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Establish whether DGS10 historical revisions require every terminal rolling-table row, then remove only proven avoidable work and repeat clean uninstrumented all-output pairs.
+Verification: Three alternating diagnostic pairs match all 59 Gold tables in all five workloads on 452,573 Silver rows; candidate attribution is complete and run-owned databases are removed. Full suite: 2,268 passed, 59 skipped and 260 warnings in 186.73 seconds; lint, format and handoff structure pass.
 
 ## Next up
 
-1. Review bounded Gold throughput changes and remaining performance targets
-   Resolve the GitHub Actions billing/spending-limit execution block and rerun
-   PR #117 CI. Revision throughput and representative full-scale timing/RSS
-   still need the documented acceptance work and suitable target capacity.
-2. Resolve backend dataset readiness failures
-   Repair stale benchmark/research groups, factors ending in 2023 and empty
-   staleness metadata. Preserve readiness thresholds and stopped ECB schedules.
-3. Complete remaining production deployment and provider follow-ups
-   Preserve PCEPI/PCEPILFE, FOMC calendar, supervision/monitoring and merge-policy
-   requirements. Power BI authoring and gateway validation await access.
+1. Improve historical Gold revision throughput
+   Characterize the dependency and write contract for the measured terminal
+   rolling-table path before changing it; rerun uninstrumented paired output
+   comparisons after any scoped change.
+2. Verify representative production-volume latency and memory
+   Use a target with sufficient source, clone, index, WAL and temporary capacity;
+   bounded cohort results do not establish production-scale acceptance.
+3. Resolve backend dataset readiness failures and deferred hosted verification
+   Preserve readiness thresholds and stopped ECB schedules; rerun hosted CI,
+   including Windows native imports, only when account capacity is restored.
 
 ## Generated context
 
 <!-- handoff-context:start -->
 {
   "changed_paths": [
+    "docs/benchmarking.md",
     "docs/handoff.md",
+    "specs/spec021/README.md",
     "specs/spec021/results.md",
     "tasks/postgres_gold_throughput.md"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "85d46dec3e54b18ad0fe5b3fd55a2cf28594ee76",
-  "project_digest": "63bfc593ae33aff3a8afb9d11ee64d4f62c6de9020b1e24eb9b0ce4be9027089",
+  "prior_head": "d3b32a16ab4a9afb76b3c05e323e8996d240a0f8",
+  "project_digest": "b86da028c6e1524d4773e1b8558be8e8106327b953ec318c877f24918f7345d9",
   "recent_commits": [
-    "85d46dec3e54b18ad0fe5b3fd55a2cf28594ee76 docs: record bounded Gold performance results and acceptance limits",
-    "f99ade98daf9a101718fe2d1662cc2b05f477c51 perf: bound live core batches after measured RSS regression",
-    "5ed1a6e3a18a8297ffce2d9212533fdc3a3802ac perf: reuse validated calendars and append new dates",
-    "2e7f60522ab7e21c393b87ce85e2ccbb5dc12b03 perf: add reproducible Gold cohorts and comparison gates",
-    "8f6ebef8dea85f684d765c36267fdfd3180ef587 perf: stream rolling rows and release consumed Gold results"
+    "d3b32a16ab4a9afb76b3c05e323e8996d240a0f8 perf: add revision workload attribution",
+    "5990ec57c03225b474445923da8668a79672791d perf: reduce Gold refresh work and bound core memory (#117)",
+    "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)",
+    "c3d499f1d016355e649f9920929f96bb3915d91d chore: move worker environment and example to project root (#114)",
+    "76fad2984d4e87411714d2adc1248f4bff6611e0 Configure persistent Power BI destinations and dedicated read-only workers (#113)"
   ],
-  "reviewed_digest": "faa81d35d5154773d3b3aa7cf9277039370f71c3cb7c9137a60fce2232d6d071",
+  "reviewed_digest": "b559dfeb1033278cdbfb5e6ed274866c85663d97284b96fb13d4e9f05dce8c7d",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-22T01:25:36Z | revision-attribution-results
+
+Work performed: Completed three bounded historical-revision attribution pairs with exclusive Gold phase totals and sanitized SQL operation spans, identifying terminal writes as the largest direct phase.
+Stopping point: Terminal writes take a 0.825-second median of the 3.283-second candidate revision root; no optimization beyond the diagnostic instrumentation has been made. Revision still misses its 50% target and production-volume performance remains unverified.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Establish whether DGS10 historical revisions require every terminal rolling-table row, then remove only proven avoidable work and repeat clean uninstrumented all-output pairs.
+Verification: Three alternating diagnostic pairs match all 59 Gold tables in all five workloads on 452,573 Silver rows; candidate attribution is complete and run-owned databases are removed. Full suite: 2,268 passed, 59 skipped and 260 warnings in 186.73 seconds; lint, format and handoff structure pass.
+
+### Checkpoint 2026-11-22T00:48:49Z | revision-attribution-instrumentation
+
+Work performed: Added a bounded historical-revision attribution mode to the PostgreSQL Gold benchmark, with exclusive phase totals and opt-in sanitized SQL operation spans.
+Stopping point: PR #117 is merged as 5990ec5; hosted CI remains unavailable by decision. The profiler is ready for a fresh three-repeat bounded diagnostic, while revision still misses its 50% target and production-volume performance remains unverified.
+Highest priority: Profile historical Gold revision throughput
+Next pickup: Run the three-pair `--revision-attribution` diagnostic against the captured cohort, inspect direct phase and SQL-operation costs, then optimize only a measured bottleneck.
+Verification: Focused benchmark and throughput checks: 20 passed, 7 optional PostgreSQL checks skipped because the local service is unavailable; lint, format and handoff structure pass. Earlier three-pair output parity and timing evidence is carried forward; this new diagnostic has not yet run.
 
 ### Checkpoint 2026-11-19T20:11:25Z | spec021-hosted-ci-block
 

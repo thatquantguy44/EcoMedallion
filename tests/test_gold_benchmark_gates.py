@@ -46,6 +46,156 @@ def test_gate_requires_complete_equal_outputs_and_repeated_target_improvement():
     assert not bench.summarize_samples(samples()[:1])["targets_passed"]
 
 
+def test_revision_attribution_uses_only_non_overlapping_gold_children():
+    profile = {
+        "span_samples_truncated": False,
+        "spans": [
+            {
+                "event": "span_finished",
+                "name": "gold",
+                "span_id": "gold",
+                "parent_span_id": None,
+                "duration_seconds": 10.0,
+                "attributes": {},
+            },
+            {
+                "event": "span_finished",
+                "name": "gold.core_features",
+                "span_id": "core",
+                "parent_span_id": "gold",
+                "duration_seconds": 2.0,
+                "attributes": {},
+            },
+            {
+                "event": "span_finished",
+                "name": "warehouse.write",
+                "span_id": "core-write",
+                "parent_span_id": "core",
+                "duration_seconds": 1.0,
+                "attributes": {
+                    "table": "gold_fred_feature_transforms",
+                    "rows_written": 3,
+                },
+            },
+            {
+                "event": "span_finished",
+                "name": "gold.calendar_validation",
+                "span_id": "calendar",
+                "parent_span_id": "gold",
+                "duration_seconds": 1.0,
+                "attributes": {},
+            },
+            {
+                "event": "span_finished",
+                "name": "gold.compute_parallel_total",
+                "span_id": "terminal-compute",
+                "parent_span_id": "gold",
+                "duration_seconds": 3.0,
+                "attributes": {},
+            },
+            {
+                "event": "span_finished",
+                "name": "warehouse.write",
+                "span_id": "terminal-write",
+                "parent_span_id": "gold",
+                "duration_seconds": 1.5,
+                "attributes": {
+                    "table": "gold_treasury_curve_rolling",
+                    "rows_written": 12,
+                },
+            },
+            {
+                "event": "span_finished",
+                "name": "gold.series_correlation_incremental",
+                "span_id": "downstream",
+                "parent_span_id": "gold",
+                "duration_seconds": 0.4,
+                "attributes": {},
+            },
+            {
+                "event": "span_finished",
+                "name": "gold.sql_delete",
+                "span_id": "delete",
+                "parent_span_id": "gold",
+                "duration_seconds": 0.5,
+                "attributes": {},
+            },
+            {
+                "event": "span_finished",
+                "name": "gold.sql_select",
+                "span_id": "read",
+                "parent_span_id": "gold",
+                "duration_seconds": 0.25,
+                "attributes": {},
+            },
+            {
+                "event": "span_finished",
+                "name": "warehouse.commit",
+                "span_id": "commit",
+                "parent_span_id": "gold",
+                "duration_seconds": 0.1,
+                "attributes": {},
+            },
+        ],
+    }
+
+    result = bench.revision_attribution(profile)
+
+    assert result["wall_seconds"] == 10.0
+    assert result["accounted_seconds"] == 8.75
+    assert result["unattributed_seconds"] == 1.25
+    assert result["phases"] == {
+        "core_refresh": 2.0,
+        "calendar": 1.0,
+        "terminal_compute": 3.0,
+        "terminal_writes": 1.5,
+        "terminal_deletes": 0.5,
+        "terminal_reads": 0.25,
+        "downstream_refresh": 0.4,
+        "commit": 0.1,
+    }
+    assert result["direct_writes"] == [
+        {
+            "table": "gold_treasury_curve_rolling",
+            "seconds": 1.5,
+            "rows_written": 12,
+        }
+    ]
+
+
+def test_revision_attribution_rejects_truncated_or_overlapping_profiles():
+    profile = {
+        "span_samples_truncated": True,
+        "spans": [],
+    }
+    with pytest.raises(ValueError, match="truncated"):
+        bench.revision_attribution(profile)
+
+    profile = {
+        "span_samples_truncated": False,
+        "spans": [
+            {
+                "event": "span_finished",
+                "name": "gold",
+                "span_id": "gold",
+                "parent_span_id": None,
+                "duration_seconds": 1.0,
+                "attributes": {},
+            },
+            {
+                "event": "span_finished",
+                "name": "gold.core_features",
+                "span_id": "core",
+                "parent_span_id": "gold",
+                "duration_seconds": 2.0,
+                "attributes": {},
+            },
+        ],
+    }
+    with pytest.raises(ValueError, match="overlap"):
+        bench.revision_attribution(profile)
+
+
 @pytest.mark.parametrize("kind", ["missing", "mismatch", "negative", "nonfinite"])
 def test_gate_never_accepts_partial_or_invalid_comparisons(kind):
     data = samples()

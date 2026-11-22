@@ -263,7 +263,7 @@ repository root after selecting the same protected source/target settings and
 recreating the local cohort list:
 
 ```bash
-python scripts/benchmark_postgres_gold.py \
+PYTHONPATH=src python scripts/benchmark_postgres_gold.py \
   --baseline-ref 78e1ef4d5188d4ddc87a305a28d39b556fb02e4e \
   --candidate-ref f99ade98daf9a101718fe2d1662cc2b05f477c51 \
   --series-file data/benchmarks/spec021-cohort.json \
@@ -279,6 +279,49 @@ input replay later requires a retained source backup/snapshot. Credentials and
 source snapshots are not committed.
 All comparison databases were removed. The source capture was read-only and
 no provider request, live schema change, worker restart or schedule edit occurred.
+
+## Historical revision attribution: terminal writes are the largest direct phase
+
+Baseline `5990ec5` and diagnostic candidate `d3b32a1` used three alternating
+pairs on 2026-11-19. The read-only capture contains the same 49 IDs, 452,573
+Silver rows and 27 metadata rows as the final tuned cohort. All 59 Gold data
+tables have equal counts and sorted SHA-256 hashes for every workload in every
+pair (15 complete workload comparisons). The run-owned seed and worker
+databases were removed.
+
+The candidate enables `--revision-attribution` only for its historical-revision
+workload. It records direct-child spans so nested work is not double-counted;
+SQL operation spans contain no statement text, parameters or credentials. The
+older baseline does not contain those spans. Consequently, its 3.305-second
+median and the candidate's 3.288-second instrumented median are **not** a
+before/after performance result, and this trial is excluded from timing gates.
+
+Candidate historical-revision attribution medians (root wall time 3.283 seconds):
+
+| Direct phase | Median seconds | Share of root wall time |
+| --- | ---: | ---: |
+| Core refresh | 0.708 | 21.6% |
+| Calendar | 0.189 | 5.8% |
+| Terminal compute | 0.497 | 15.1% |
+| Terminal writes | 0.825 | 25.1% |
+| Terminal DELETE operations | 0.134 | 4.1% |
+| Terminal SELECT operations | 0.134 | 4.1% |
+| Downstream refresh | 0.621 | 18.9% |
+| Commit | 0.002 | 0.1% |
+| Unattributed direct work | 0.227 | 6.9% |
+
+Terminal writes are the largest single direct phase. Their two largest tables
+are `gold_treasury_curve_rolling` (0.491 seconds for 200,749 rows) and
+`gold_curve_spread_rolling` (0.174 seconds for 87,799 rows). The next change
+must first establish whether a historical DGS10 revision requires all of those
+rows; it may remove only computation or writes proved unnecessary while
+preserving exact output and revision recovery. Rerun a clean, uninstrumented
+three-pair comparison after any such change.
+
+Protected diagnostic reports, profiles and source exports remain ignored under
+`data/benchmarks/spec021_revision_attribution/`; the checked-in results retain
+the reproducible cohort, commits and measured summary without source data or
+credentials.
 
 
 ## Final regression and delivery verification

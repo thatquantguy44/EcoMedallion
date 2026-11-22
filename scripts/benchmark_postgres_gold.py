@@ -43,6 +43,16 @@ SERIES = [
 EXCLUDED = {"build_watermark", "incremental_checkpoint"}
 PREFIX = "fred_bench018_"
 WORKLOADS = ("upgrade", "unchanged", "append", "revision", "full")
+REVISION_PHASES = (
+    "core_refresh",
+    "calendar",
+    "terminal_compute",
+    "terminal_writes",
+    "terminal_deletes",
+    "terminal_reads",
+    "downstream_refresh",
+    "commit",
+)
 
 
 def resolve_revision(ref):
@@ -174,6 +184,105 @@ def summarize_samples(samples, target_reduction_percent=50, max_regression_perce
         and full_regression <= max_regression_percent
         and rss_regression is not None
         and rss_regression <= max_regression_percent,
+    }
+
+
+def revision_attribution(profile):
+    """Return an exclusive historical-revision timing breakdown.
+
+    The collector records nested spans. Summing every span double-counts work,
+    so this report attributes only the direct children of the outer ``gold``
+    span. It fails closed when detail was truncated or those child durations
+    overlap, keeping the evidence suitable for a measured follow-up.
+    """
+
+    if not isinstance(profile, dict) or profile.get("span_samples_truncated"):
+        raise ValueError("Revision profile is missing or truncated")
+    spans = profile.get("spans")
+    if not isinstance(spans, list):
+        raise ValueError("Revision profile has no span samples")
+    finished = [
+        item
+        for item in spans
+        if isinstance(item, dict) and item.get("event") == "span_finished"
+    ]
+    roots = [
+        item
+        for item in finished
+        if item.get("name") == "gold" and item.get("parent_span_id") is None
+    ]
+    if len(roots) != 1 or not isinstance(roots[0].get("span_id"), str):
+        raise ValueError("Revision profile requires exactly one Gold root span")
+    root = roots[0]
+    root_seconds = root.get("duration_seconds")
+    if (
+        type(root_seconds) not in (int, float)
+        or not math.isfinite(root_seconds)
+        or root_seconds <= 0
+    ):
+        raise ValueError("Revision profile has an invalid Gold duration")
+    children = [
+        item for item in finished if item.get("parent_span_id") == root["span_id"]
+    ]
+    phases = {name: 0.0 for name in REVISION_PHASES}
+    writes = []
+    for item in children:
+        seconds = item.get("duration_seconds")
+        if (
+            type(seconds) not in (int, float)
+            or not math.isfinite(seconds)
+            or seconds < 0
+        ):
+            raise ValueError("Revision profile has an invalid child duration")
+        name = item.get("name")
+        attributes = item.get("attributes")
+        attributes = attributes if isinstance(attributes, dict) else {}
+        if name in {"gold.core_change_detection", "gold.core_features"} or (
+            isinstance(name, str) and name.startswith(("gold.latest_", "gold.core_"))
+        ):
+            phase = "core_refresh"
+        elif isinstance(name, str) and name.startswith(
+            ("gold.calendar_", "gold.market_calendar")
+        ):
+            phase = "calendar"
+        elif name == "gold.compute_parallel_total":
+            phase = "terminal_compute"
+        elif (
+            name in {"warehouse.write", "warehouse.write_frame"}
+            and isinstance(attributes.get("table"), str)
+            and attributes["table"].startswith("gold_")
+        ):
+            phase = "terminal_writes"
+            rows = attributes.get("rows_written", 0)
+            if type(rows) is not int or rows < 0:
+                raise ValueError("Revision profile has an invalid direct write count")
+            writes.append(
+                {
+                    "table": attributes["table"],
+                    "seconds": seconds,
+                    "rows_written": rows,
+                }
+            )
+        elif name == "gold.sql_delete":
+            phase = "terminal_deletes"
+        elif name == "gold.sql_select":
+            phase = "terminal_reads"
+        elif name == "warehouse.commit":
+            phase = "commit"
+        else:
+            phase = "downstream_refresh"
+        phases[phase] += seconds
+    accounted_seconds = sum(phases.values())
+    if accounted_seconds > root_seconds + 1e-9:
+        raise ValueError("Revision profile has overlapping direct child spans")
+    return {
+        "wall_seconds": root_seconds,
+        "accounted_seconds": accounted_seconds,
+        "unattributed_seconds": root_seconds - accounted_seconds,
+        "phases": phases,
+        "direct_writes": sorted(
+            writes, key=lambda item: (-item["seconds"], item["table"])
+        ),
     }
 
 
@@ -371,14 +480,25 @@ def worker(args):
         for workload in ["prepare"] if args.prepare else WORKLOADS:
             mutate(warehouse, workload)
             collector = PerformanceCollector(output_dir=args.output_dir, detailed=True)
-            with collector.activate():
-                started = time.perf_counter()
-                with span("gold", kind="stage"):
-                    warehouse.build_gold(
-                        full=workload in {"prepare", "full"},
-                        benchmark_as_of=date.fromisoformat(args.as_of),
-                    )
-                elapsed = time.perf_counter() - started
+            sql_profile = args.revision_attribution and workload == "revision"
+            old_sql_profile = os.environ.get("FRED_GOLD_SQL_PROFILE")
+            if sql_profile:
+                os.environ["FRED_GOLD_SQL_PROFILE"] = "1"
+            try:
+                with collector.activate():
+                    started = time.perf_counter()
+                    with span("gold", kind="stage"):
+                        warehouse.build_gold(
+                            full=workload in {"prepare", "full"},
+                            benchmark_as_of=date.fromisoformat(args.as_of),
+                        )
+                    elapsed = time.perf_counter() - started
+            finally:
+                if sql_profile:
+                    if old_sql_profile is None:
+                        os.environ.pop("FRED_GOLD_SQL_PROFILE", None)
+                    else:
+                        os.environ["FRED_GOLD_SQL_PROFILE"] = old_sql_profile
             profile = collector.finish("success")
             report["workloads"][workload] = {
                 "seconds": elapsed,
@@ -401,6 +521,15 @@ def worker(args):
                 ],
                 "diagnostic_samples_truncated": profile["span_samples_truncated"],
             }
+            if workload == "revision":
+                report["workloads"][workload]["attribution"] = revision_attribution(
+                    profile
+                )
+                report["workloads"][workload]["sql_profile_enabled"] = any(
+                    item.get("name", "").startswith("gold.sql_")
+                    for item in profile["spans"]
+                    if isinstance(item, dict)
+                )
             save(args.worker_output, report)
             print(
                 json.dumps({"workload": workload, "seconds": round(elapsed, 3)}),
@@ -491,6 +620,8 @@ def run(args):
         ]
         if prepare:
             command.append("--prepare")
+        if args.revision_attribution:
+            command.append("--revision-attribution")
         print(
             json.dumps(
                 {"event": "worker_started", "label": label, "output": output.name}
@@ -594,6 +725,14 @@ if __name__ == "__main__":
         "--require-performance-targets",
         action="store_true",
         help="Fail unless at least three paired trials meet every cohort timing/RSS target",
+    )
+    parser.add_argument(
+        "--revision-attribution",
+        action="store_true",
+        help=(
+            "Capture sanitized SQL-operation spans for the revision workload; "
+            "use for diagnosis, not timing acceptance."
+        ),
     )
     parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--prepare", action="store_true", help=argparse.SUPPRESS)

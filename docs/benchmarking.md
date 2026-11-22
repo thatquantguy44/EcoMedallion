@@ -104,20 +104,30 @@ floor, not a guarantee that every allowed cohort fits the database volume.
 Plan source, seed, one worker clone, indexes, WAL and temporary space separately.
 
 ```bash
-python scripts/benchmark_postgres_gold.py \
+PYTHONPATH=src python scripts/benchmark_postgres_gold.py \
   --baseline-ref <baseline-commit> --candidate-ref <candidate-commit> \
   --as-of YYYY-MM-DD --repeats 3 \
   --output-dir data/benchmarks/gold-throughput
 
 # Optional: a JSON list of complete series histories and a separately configured
 # disposable PostgreSQL target. Both connections remain in protected settings.
-python scripts/benchmark_postgres_gold.py \
+PYTHONPATH=src python scripts/benchmark_postgres_gold.py \
   --baseline-ref <baseline-commit> --candidate-ref <candidate-commit> \
   --series-file data/benchmarks/cohort.json \
   --target-dsn-env FRED_BENCHMARK_TARGET_DSN \
   --as-of YYYY-MM-DD --repeats 3 \
   --output-dir data/benchmarks/gold-throughput-wider
 ```
+
+To diagnose a historical-revision bottleneck before choosing another
+optimization, add `--revision-attribution`. It records mutually exclusive,
+direct-child Gold phases and optional PostgreSQL operation spans for the
+revision workload only. SQL spans contain the operation name and returned-row
+count where applicable; they never contain SQL text, parameters or credentials.
+This is diagnostic instrumentation, not timing-acceptance evidence: do not
+compare its wall times with uninstrumented trials or use it with
+`--require-performance-targets`. When comparing an older baseline that predates
+the instrumentation, use only the candidate's attribution to locate work.
 
 Create the cohort file locally and keep private selections untracked. Source
 defaults to the development warehouse; `FRED_BENCHMARK_SOURCE_DSN` can select a
