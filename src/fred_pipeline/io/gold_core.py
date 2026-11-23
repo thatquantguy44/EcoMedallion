@@ -70,6 +70,7 @@ class CoreRefresh:
     full: bool
     touched: dict
     watermark: str
+    previous_watermark: str
     config_hash: str
     previous: dict
     state: dict = field(default_factory=dict)
@@ -110,7 +111,13 @@ def plan_refresh(warehouse, *, full, mode):
         measurement.attributes["reason"] = reason
         measurement.count("series_count", len(touched))
     plan = CoreRefresh(
-        rebuild, touched, new_watermark, config_hash, previous, reason=reason
+        full=rebuild,
+        touched=touched,
+        watermark=new_watermark,
+        previous_watermark=watermark,
+        config_hash=config_hash,
+        previous=previous,
+        reason=reason,
     )
     return plan
 

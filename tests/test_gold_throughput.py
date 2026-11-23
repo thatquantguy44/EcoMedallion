@@ -6,7 +6,7 @@ import pytest
 
 from fred_pipeline.io.gold_core import plan_refresh
 from fred_pipeline.performance import PerformanceCollector
-from tests.test_gold_core_incremental import warehouse  # noqa: F401
+from tests.test_gold_core_incremental import silver_row, snapshot, warehouse  # noqa: F401
 
 
 @pytest.mark.parametrize(
@@ -76,6 +76,97 @@ def test_resume_diagnostics_distinguish_append_and_revision(warehouse, tmp_path)
             s["attributes"] == {"reason": expected, "series_count": 1}
             for s in selections
         )
+
+
+def test_dgs10_revision_replaces_only_its_bounded_rolling_suffix(
+    warehouse,  # noqa: F811
+    monkeypatch,
+):
+    """A DGS10 revision need not rewrite every curve/spread rolling row."""
+    from datetime import date, timedelta
+    from fred_pipeline.terminal_views import ROLLING_WINDOWS
+
+    rows = []
+    for sid, base in (
+        ("DGS10", 4.2),
+        ("DGS2", 4.0),
+        ("DGS3MO", 3.8),
+        ("DGS30", 4.5),
+        ("DGS5", 4.1),
+        ("DGS1", 3.9),
+    ):
+        rows.extend(
+            silver_row(
+                sid,
+                (date(2022, 1, 1) + timedelta(days=i)).isoformat(),
+                base + i / 10_000,
+                stamp="2024-07-01T00:00:00+00:00",
+            )
+            for i in range(600)
+        )
+    warehouse.merge_silver(rows)
+    warehouse.build_gold(full=True)
+
+    rolling_tables = (
+        "gold_curve_spread_rolling",
+        "gold_treasury_curve_rolling",
+    )
+    gold_tables = tuple(
+        row["name"]
+        for row in warehouse.query(
+            "SELECT name FROM sqlite_master "
+            "WHERE type = 'table' AND name LIKE 'gold_%' ORDER BY name"
+        )
+        if row["name"] not in {"gold_build_watermark", "gold_incremental_checkpoint"}
+    )
+    before = snapshot(warehouse, gold_tables)
+    revised_day = (date(2022, 1, 1) + timedelta(days=300)).isoformat()
+    warehouse.merge_silver(
+        [
+            silver_row(
+                "DGS10",
+                revised_day,
+                9.99,
+                stamp="2024-08-01T00:00:00+00:00",
+                vintage="2024-08-01",
+            )
+        ]
+    )
+
+    original_insert = warehouse._insert
+
+    def fail_scoped_rolling_write(table, rows, *args, **kwargs):
+        if table == "gold_treasury_curve_rolling":
+            raise RuntimeError("injected rolling write failure")
+        return original_insert(table, rows, *args, **kwargs)
+
+    monkeypatch.setattr(warehouse, "_insert", fail_scoped_rolling_write)
+    with pytest.raises(RuntimeError, match="injected rolling write failure"):
+        warehouse.build_gold()
+    assert snapshot(warehouse, gold_tables) == before
+
+    writes = {}
+
+    def track_scoped_rolling_write(table, rows, *args, **kwargs):
+        if table in rolling_tables:
+            writes[table] = writes.get(table, 0) + len(rows)
+        return original_insert(table, rows, *args, **kwargs)
+
+    monkeypatch.setattr(warehouse, "_insert", track_scoped_rolling_write)
+    warehouse.build_gold()
+    incremental = snapshot(warehouse, gold_tables)
+
+    assert writes["gold_treasury_curve_rolling"] == 300 * len(ROLLING_WINDOWS)
+    assert writes["gold_curve_spread_rolling"] == 5 * 300 * len(ROLLING_WINDOWS)
+    assert writes["gold_treasury_curve_rolling"] < len(
+        before["gold_treasury_curve_rolling"]
+    )
+    assert writes["gold_curve_spread_rolling"] < len(
+        before["gold_curve_spread_rolling"]
+    )
+
+    warehouse.build_gold(full=True)
+    assert snapshot(warehouse, gold_tables) == incremental
 
 
 def test_default_core_batch_bounds_live_series_and_preserves_reference(

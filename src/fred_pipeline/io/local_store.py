@@ -1446,6 +1446,28 @@ class LocalWarehouse:
         )
         return touched, new_watermark
 
+    def _latest_touched_ranges_since_watermark(
+        self, watermark: str
+    ) -> dict[str, tuple[str, str]]:
+        """Current-Latest date ranges whose selected vintage changed this run.
+
+        Call only after ``gold_fred_latest_observation`` has been refreshed.
+        Silver changes to a non-current vintage are intentionally absent: they
+        cannot alter terminal outputs. Keeping both endpoints lets a bounded
+        trailing-window replacement cover multiple revisions in one build.
+        """
+        rows = self.conn.execute(
+            "SELECT series_id, MIN(observation_date) AS min_touched, "
+            "MAX(observation_date) AS max_touched "
+            "FROM gold_fred_latest_observation WHERE ingested_at > ? "
+            "GROUP BY series_id",
+            (watermark,),
+        ).fetchall()
+        return {
+            r["series_id"]: (str(r["min_touched"])[:10], str(r["max_touched"])[:10])
+            for r in rows
+        }
+
     def last_ingested_at_by_series(self) -> dict[str, str]:
         """``{series_id: MAX(ingested_at)}`` across all of Silver, one pass
         (spec007: due-date gating on extraction). Distinct from
@@ -2577,12 +2599,14 @@ class LocalWarehouse:
             compute_benchmark_rate_board,
             compute_credit_spread_rolling,
             compute_curve_spread_rolling,
+            compute_curve_spread_rolling_affected,
             compute_fomc_probability,
             compute_inflation_explorer,
             compute_macro_dashboard,
             compute_spread_inversion_episodes,
             compute_treasury_curve,
             compute_treasury_curve_rolling,
+            compute_treasury_curve_rolling_affected,
         )
 
         meta_rows = self.query(
@@ -2639,6 +2663,36 @@ class LocalWarehouse:
         regime_cfg = load_regime_config()
         stats_cfg = load_stats_config()
         global_cfg = load_global_config()
+
+        # After materialized Latest selects current vintages, retain the exact
+        # source date range for each changed curve/spread input. Rolling rows
+        # are replaced only for that entity's affected suffix, rather than
+        # rewriting the complete multi-entity table.
+        latest_touched_ranges = (
+            self._latest_touched_ranges_since_watermark(core_plan.previous_watermark)
+            if not core_plan.full and core_plan.touched
+            else {}
+        )
+        treasury_rolling_ranges = {
+            tenor.series_id: latest_touched_ranges[tenor.series_id]
+            for tenor in tenors
+            if tenor.series_id in latest_touched_ranges
+        }
+        curve_spread_rolling_ranges = {}
+        for spread in spreads:
+            leg_ranges = [
+                latest_touched_ranges[series_id]
+                for series_id in (spread.long_leg, spread.short_leg)
+                if series_id in latest_touched_ranges
+            ]
+            if leg_ranges:
+                curve_spread_rolling_ranges[spread.name] = (
+                    min(bounds[0] for bounds in leg_ranges),
+                    max(bounds[1] for bounds in leg_ranges),
+                )
+        affected_spreads = [
+            spread for spread in spreads if spread.name in curve_spread_rolling_ranges
+        ]
 
         dashboard_ids = {e.series_id for e in catalog}
         curve_ids = {t.series_id for t in tenors} | {RECESSION_SERIES}
@@ -2748,8 +2802,16 @@ class LocalWarehouse:
                     )
                 ),
                 "curve_spread_rolling": _stage_timed("pf.curve_spread_rolling")(
-                    lambda: compute_curve_spread_rolling(
-                        _select_series(latest_by_series, spread_leg_ids), spreads
+                    lambda: (
+                        compute_curve_spread_rolling_affected(
+                            _select_series(latest_by_series, spread_leg_ids),
+                            affected_spreads,
+                            curve_spread_rolling_ranges,
+                        )
+                        if curve_spread_rolling_ranges
+                        else compute_curve_spread_rolling(
+                            _select_series(latest_by_series, spread_leg_ids), spreads
+                        )
                     )
                 ),
                 "credit_spread_rolling": _stage_timed("pf.credit_spread_rolling")(
@@ -2758,8 +2820,16 @@ class LocalWarehouse:
                     )
                 ),
                 "treasury_curve_rolling": _stage_timed("pf.treasury_curve_rolling")(
-                    lambda: compute_treasury_curve_rolling(
-                        _select_series(latest_by_series, curve_ids), tenors
+                    lambda: (
+                        compute_treasury_curve_rolling_affected(
+                            _select_series(latest_by_series, curve_ids),
+                            tenors,
+                            treasury_rolling_ranges,
+                        )
+                        if treasury_rolling_ranges
+                        else compute_treasury_curve_rolling(
+                            _select_series(latest_by_series, curve_ids), tenors
+                        )
                     )
                 ),
                 "macro_regime_daily": _stage_timed("pf.macro_regime_daily")(
@@ -2868,16 +2938,42 @@ class LocalWarehouse:
 
         # Rolling-window stats companions (windows 1/5/10/21/63/126/252 obs)
         # for the spread, credit, and curve daily tables.
-        self.conn.execute("DELETE FROM gold_curve_spread_rolling")
-        self._insert("gold_curve_spread_rolling", computed.pop("curve_spread_rolling"))
+        curve_spread_rolling = computed.pop("curve_spread_rolling")
+        if curve_spread_rolling_ranges:
+            curve_spread_rows, curve_spread_bounds = curve_spread_rolling
+            for spread_name, (start, end) in sorted(curve_spread_bounds.items()):
+                self.conn.execute(
+                    "DELETE FROM gold_curve_spread_rolling "
+                    "WHERE spread_name = ? AND observation_date >= ? "
+                    "AND observation_date <= ?",
+                    (spread_name, start, end),
+                )
+            self._insert("gold_curve_spread_rolling", curve_spread_rows)
+            del curve_spread_rows, curve_spread_bounds
+        else:
+            self.conn.execute("DELETE FROM gold_curve_spread_rolling")
+            self._insert("gold_curve_spread_rolling", curve_spread_rolling)
+        del curve_spread_rolling
         self.conn.execute("DELETE FROM gold_credit_spread_rolling")
         self._insert(
             "gold_credit_spread_rolling", computed.pop("credit_spread_rolling")
         )
-        self.conn.execute("DELETE FROM gold_treasury_curve_rolling")
-        self._insert(
-            "gold_treasury_curve_rolling", computed.pop("treasury_curve_rolling")
-        )
+        treasury_curve_rolling = computed.pop("treasury_curve_rolling")
+        if treasury_rolling_ranges:
+            treasury_rows, treasury_bounds = treasury_curve_rolling
+            for series_id, (start, end) in sorted(treasury_bounds.items()):
+                self.conn.execute(
+                    "DELETE FROM gold_treasury_curve_rolling "
+                    "WHERE series_id = ? AND observation_date >= ? "
+                    "AND observation_date <= ?",
+                    (series_id, start, end),
+                )
+            self._insert("gold_treasury_curve_rolling", treasury_rows)
+            del treasury_rows, treasury_bounds
+        else:
+            self.conn.execute("DELETE FROM gold_treasury_curve_rolling")
+            self._insert("gold_treasury_curve_rolling", treasury_curve_rolling)
+        del treasury_curve_rolling
 
         # Phase 5: regime playbook + statistical lab (config/regime.yml,
         # config/stats_pairs.yml).

@@ -7,18 +7,18 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Completed three bounded historical-revision attribution pairs with exclusive Gold phase totals and sanitized SQL operation spans, identifying terminal writes as the largest direct phase.
-Stopping point: Terminal writes take a 0.825-second median of the 3.283-second candidate revision root; no optimization beyond the diagnostic instrumentation has been made. Revision still misses its 50% target and production-volume performance remains unverified.
+Work performed: Implemented exact entity-scoped rolling replacement for current-Latest revisions, so DGS10 rewrites its Treasury suffix and five dependent curve-spread suffixes rather than both complete rolling tables.
+Stopping point: Python/Polars rollback and 60-Gold-table forced-full parity pass; a clean uninstrumented real-cohort three-pair comparison remains before making a historical-revision timing claim.
 Highest priority: Improve historical Gold revision throughput
-Next pickup: Establish whether DGS10 historical revisions require every terminal rolling-table row, then remove only proven avoidable work and repeat clean uninstrumented all-output pairs.
-Verification: Three alternating diagnostic pairs match all 59 Gold tables in all five workloads on 452,573 Silver rows; candidate attribution is complete and run-owned databases are removed. Full suite: 2,268 passed, 59 skipped and 260 warnings in 186.73 seconds; lint, format and handoff structure pass.
+Next pickup: Run clean uninstrumented all-output pairs against the entity-scoped rolling candidate, record parity/timing honestly, and only then assess the historical-revision target.
+Verification: New DGS10 revision regression covers scoped writes, injected-write rollback and all 60 Gold data-table forced-full parity in Python and Polars; the elevated full suite passes with 18 existing backfill warnings, while optional local PostgreSQL checks skip without a service.
 
 ## Next up
 
 1. Improve historical Gold revision throughput
-   Characterize the dependency and write contract for the measured terminal
-   rolling-table path before changing it; rerun uninstrumented paired output
-   comparisons after any scoped change.
+   Run uninstrumented paired output comparisons for the entity-scoped DGS10
+   rolling replacement, then assess the historical-revision target without
+   weakening exact-output or rollback requirements.
 2. Verify representative production-volume latency and memory
    Use a target with sufficient source, clone, index, WAL and temporary capacity;
    bounded cohort results do not establish production-scale acceptance.
@@ -31,29 +31,41 @@ Verification: Three alternating diagnostic pairs match all 59 Gold tables in all
 <!-- handoff-context:start -->
 {
   "changed_paths": [
-    "docs/benchmarking.md",
     "docs/handoff.md",
-    "specs/spec021/README.md",
     "specs/spec021/results.md",
-    "tasks/postgres_gold_throughput.md"
+    "src/fred_pipeline/io/gold_core.py",
+    "src/fred_pipeline/io/local_store.py",
+    "src/fred_pipeline/io/postgres_store.py",
+    "src/fred_pipeline/writer/terminal_views.py",
+    "tasks/postgres_gold_throughput.md",
+    "tests/test_gold_throughput.py",
+    "tests/test_terminal_views.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "d3b32a16ab4a9afb76b3c05e323e8996d240a0f8",
-  "project_digest": "b86da028c6e1524d4773e1b8558be8e8106327b953ec318c877f24918f7345d9",
+  "prior_head": "72eeb181dda46acef737d6b0fdd0edc4e1b8d083",
+  "project_digest": "0b2b1b128d41df89485210331010ab74381374629f2d4c1441bcd0ca98990d4d",
   "recent_commits": [
-    "d3b32a16ab4a9afb76b3c05e323e8996d240a0f8 perf: add revision workload attribution",
+    "72eeb181dda46acef737d6b0fdd0edc4e1b8d083 perf: profile historical Gold revision throughput (#118)",
     "5990ec57c03225b474445923da8668a79672791d perf: reduce Gold refresh work and bound core memory (#117)",
     "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)",
     "c3d499f1d016355e649f9920929f96bb3915d91d chore: move worker environment and example to project root (#114)",
     "76fad2984d4e87411714d2adc1248f4bff6611e0 Configure persistent Power BI destinations and dedicated read-only workers (#113)"
   ],
-  "reviewed_digest": "b559dfeb1033278cdbfb5e6ed274866c85663d97284b96fb13d4e9f05dce8c7d",
+  "reviewed_digest": "0f6faa908383f1d5c0d93039b27867f53035d235139cc77cbd3452d38f400ad8",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-23T00:06:23Z | entity-scoped-rolling-replacement
+
+Work performed: Implemented exact entity-scoped rolling replacement for current-Latest revisions, so DGS10 rewrites its Treasury suffix and five dependent curve-spread suffixes rather than both complete rolling tables.
+Stopping point: Python/Polars rollback and 60-Gold-table forced-full parity pass; a clean uninstrumented real-cohort three-pair comparison remains before making a historical-revision timing claim.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Run clean uninstrumented all-output pairs against the entity-scoped rolling candidate, record parity/timing honestly, and only then assess the historical-revision target.
+Verification: New DGS10 revision regression covers scoped writes, injected-write rollback and all 60 Gold data-table forced-full parity in Python and Polars; the elevated full suite passes with 18 existing backfill warnings, while optional local PostgreSQL checks skip without a service.
 
 ### Checkpoint 2026-11-22T01:25:36Z | revision-attribution-results
 

@@ -191,6 +191,7 @@ def _borrowed_from_local_warehouse(cls: type) -> type:
         "_get_build_watermark",
         "_set_build_watermark",
         "_touched_series_since_watermark",
+        "_latest_touched_ranges_since_watermark",
         "last_ingested_at_by_series",
         "_load_checkpoints",
         "_write_checkpoints_batch",

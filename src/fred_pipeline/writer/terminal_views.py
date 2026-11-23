@@ -40,7 +40,7 @@ from __future__ import annotations
 
 import calendar
 from bisect import bisect_right
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from itertools import pairwise
@@ -1734,6 +1734,42 @@ def _rolling_window_rows(
     return list(_iter_rolling_window_rows(series, windows))
 
 
+def _rolling_replacement_bounds(
+    series: list[tuple[date, float]],
+    changed_range: tuple[str, str],
+) -> tuple[str, str]:
+    """Return the inclusive persisted range to replace after an input change.
+
+    Mathematically, a trailing observation-count statistic stops depending on a
+    revised value after the largest window. The established implementation uses
+    full-history floating-point prefix sums, however, so cancellation can leave
+    a tiny (but externally observable) z-score difference farther into a full
+    rebuild. Exact parity therefore requires replacing the changed entity's
+    suffix. ``start`` remains the raw changed date so a newly missing value
+    also removes its previously stored output row.
+    """
+    start = _parse(changed_range[0])
+    end = _parse(changed_range[1])
+    if start is None or end is None or end < start:
+        raise ValueError("rolling affected ranges must be ordered ISO dates")
+    if not series:
+        return start.isoformat(), end.isoformat()
+
+    return start.isoformat(), max(end, series[-1][0]).isoformat()
+
+
+def _iter_rolling_window_rows_in_range(
+    series: list[tuple[date, float]],
+    bounds: tuple[str, str],
+    windows: tuple[int, ...],
+) -> Iterator[dict[str, Any]]:
+    """Yield the already-computed trailing rows that lie within ``bounds``."""
+    start, end = bounds
+    for row in _iter_rolling_window_rows(series, windows):
+        if start <= row["observation_date"] <= end:
+            yield row
+
+
 def compute_curve_spread_rolling(
     latest_rows: Iterable[dict[str, Any]],
     spreads: Iterable[SpreadDef] | None = None,
@@ -1759,6 +1795,39 @@ def compute_curve_spread_rolling(
         for row in _iter_rolling_window_rows(series, windows):
             out.append({"spread_name": name, **row})
     return out
+
+
+def compute_curve_spread_rolling_affected(
+    latest_rows: Iterable[dict[str, Any]],
+    spreads: Iterable[SpreadDef],
+    affected_ranges: Mapping[str, tuple[str, str]],
+    windows: tuple[int, ...] = ROLLING_WINDOWS,
+) -> tuple[list[dict[str, Any]], dict[str, tuple[str, str]]]:
+    """Compute only the replacement suffix for changed named curve spreads.
+
+    ``affected_ranges`` maps spread name to the inclusive raw observation-date
+    range whose source legs changed. The returned bounds are the matching
+    delete/replace intervals for the persisted rolling table. Full series are
+    still supplied to preserve the established prefix-sum arithmetic, while
+    unaffected spreads and each changed spread's untouched prefix are retained.
+    """
+    selected = [spread for spread in spreads if spread.name in affected_ranges]
+    base = compute_curve_spreads(latest_rows, selected)
+    by_name: dict[str, list[tuple[date, float]]] = {}
+    for row in base:
+        d = _parse(row["observation_date"])
+        if d is not None:
+            by_name.setdefault(row["spread_name"], []).append((d, row["value"]))
+
+    out: list[dict[str, Any]] = []
+    bounds: dict[str, tuple[str, str]] = {}
+    for spread in selected:
+        series = sorted(by_name.get(spread.name, []), key=lambda t: t[0])
+        interval = _rolling_replacement_bounds(series, affected_ranges[spread.name])
+        bounds[spread.name] = interval
+        for row in _iter_rolling_window_rows_in_range(series, interval, windows):
+            out.append({"spread_name": spread.name, **row})
+    return out, bounds
 
 
 def compute_credit_spread_rolling(
@@ -1834,6 +1903,49 @@ def compute_treasury_curve_rolling(
                 }
             )
     return out
+
+
+def compute_treasury_curve_rolling_affected(
+    latest_rows: Iterable[dict[str, Any]],
+    tenors: Iterable[TenorDef],
+    affected_ranges: Mapping[str, tuple[str, str]],
+    windows: tuple[int, ...] = ROLLING_WINDOWS,
+) -> tuple[list[dict[str, Any]], dict[str, tuple[str, str]]]:
+    """Compute only the replacement suffix for changed Treasury tenor series.
+
+    The result is exact relative to :func:`compute_treasury_curve_rolling` for
+    each returned delete/replace interval. A missing revised latest value is
+    represented by an empty current series, which still returns its raw delete
+    range so obsolete stored rows are removed.
+    """
+    selected = sorted(
+        (tenor for tenor in tenors if tenor.series_id in affected_ranges),
+        key=lambda tenor: tenor.months,
+    )
+    by_series = _group_sorted(
+        row for row in latest_rows if row.get("series_id") in affected_ranges
+    )
+    out: list[dict[str, Any]] = []
+    bounds: dict[str, tuple[str, str]] = {}
+    for tenor in selected:
+        series = by_series.get(tenor.series_id, [])
+        interval = _rolling_replacement_bounds(series, affected_ranges[tenor.series_id])
+        bounds[tenor.series_id] = interval
+        for row in _iter_rolling_window_rows_in_range(series, interval, windows):
+            out.append(
+                {
+                    "tenor_label": tenor.label,
+                    "tenor_months": tenor.months,
+                    "series_id": tenor.series_id,
+                    "observation_date": row["observation_date"],
+                    "window": row["window"],
+                    "yield_pct": row["value"],
+                    "change": row["change"],
+                    "pct_change": row["pct_change"],
+                    "zscore": row["zscore"],
+                }
+            )
+    return out, bounds
 
 
 def compute_release_calendar(

@@ -323,6 +323,31 @@ Protected diagnostic reports, profiles and source exports remain ignored under
 the reproducible cohort, commits and measured summary without source data or
 credentials.
 
+## Entity-scoped DGS10 rolling replacement
+
+The candidate now identifies current-Latest source changes after the latest
+vintage relation is refreshed. A DGS10 revision replaces only DGS10's Treasury
+rolling suffix and the suffixes of its five configured dependent curve spreads;
+unrelated Treasury tenors and curve spreads stay in place. The entire Gold
+transaction remains atomic, including those scoped deletes/inserts.
+
+An initial 252-observation bound was rejected by an exact full-reference test.
+The rolling formulas are mathematically trailing, but their established
+full-history floating-point prefix sums can leave a tiny observable z-score
+difference after a revised value has left the mathematical window. Preserving
+the existing output contract therefore requires restating the affected entity's
+suffix, not merely its 252-row tail. This still avoids rewriting the other
+tenors and spreads in the two dominant rolling tables.
+
+The focused Python/Polars regression seeds 600 observations for DGS10 and its
+five configured counterpart legs. Its mid-history revision writes 2,100 DGS10
+Treasury rows and 10,500 dependent spread rows, rather than the prior complete
+22,332 Treasury and 33,498 spread rolling rows. It verifies rollback after an
+injected scoped-write failure and equality of every 60 Gold data table against
+a forced full rebuild. These are synthetic write-scope and parity checks, not
+real-cohort timing evidence. A clean uninstrumented three-pair comparison is
+still required before reporting a historical-revision timing result.
+
 
 ## Final regression and delivery verification
 
