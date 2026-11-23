@@ -31,6 +31,10 @@ baseline. Characterize existing Spec 018 incremental paths and COPY writes first
 - Serialize supported Polars scalar frames as bounded native CSV COPY blocks;
   preserve exact float values, null/empty-string distinctions, boolean encoding,
   fallback types, upserts and enclosing transaction behavior.
+- Extend bounded native CSV to large dictionary outputs of the four core
+  feature tables and three terminal rolling tables. Include frame construction
+  in measurements; retain row adaptation for unsupported values, missing
+  Polars, small writes and upserts. Commit only after every batch succeeds.
 - Remove intermediate rolling output lists while retaining the public list API
   and exact prefix-sum arithmetic, windows, ties and date order.
 - Bound core computation to 16 live series histories by default, retaining the

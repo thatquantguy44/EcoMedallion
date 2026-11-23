@@ -7,18 +7,18 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Ran and rejected an exact entity-scoped DGS10 rolling-write candidate after clean all-output pairs; its implementation is reverted because historical revision regressed 20.1%.
-Stopping point: The branch retains benchmark evidence only; the candidate preserved all 59 Gold outputs but missed the routine gate, so historical revision throughput remains unresolved.
+Work performed: Separated serialization from PostgreSQL transfer in four bounded real-cohort probes and implemented bounded native CSV for seven scalar Gold outputs.
+Stopping point: The bulk-write candidate passes focused parity, fallback and rollback checks; statistical and scan follow-ups and clean three-pair all-output timings remain before acceptance.
 Highest priority: Improve historical Gold revision throughput
-Next pickup: Select a different measured historical-revision bottleneck; do not revive entity-scoped rolling writes without a new hypothesis that can improve complete paired timings.
-Verification: Clean three-pair baseline `72eeb18` versus rejected `ffafd13` matches all 59 Gold data tables in five workloads on 452,573 Silver rows; revision medians are 4.146 versus 4.978 seconds. Candidate rollback/parity tests and the elevated full suite pass; owned databases are removed.
+Next pickup: Measure arithmetic-preserving statistical changes and exact validation/inventory scans, then freeze the candidate and run three clean all-output pairs.
+Verification: Four component probes preserve complete COPY hashes on the 49-ID/452,573-Silver-row cohort; ten focused PostgreSQL cases pass, including float bits, bounded owner-thread writes, fallback and rollback. Probe databases are removed; complete Gold timing and full-suite acceptance remain pending.
 
 ## Next up
 
 1. Improve historical Gold revision throughput
-   Select a different measured revision bottleneck. The exact entity-scoped
-   DGS10 rolling-write candidate has been rejected after it regressed clean
-   paired timing despite all-output parity.
+   Complete the measured bulk-write, statistical and scan follow-ups, then
+   verify three clean all-output pairs. Entity-scoped DGS10 rolling writes
+   remain rejected; component wins do not establish complete Gold acceptance.
 2. Verify representative production-volume latency and memory
    Use a target with sufficient source, clone, index, WAL and temporary capacity;
    bounded cohort results do not establish production-scale acceptance.
@@ -32,32 +32,37 @@ Verification: Clean three-pair baseline `72eeb18` versus rejected `ffafd13` matc
 {
   "changed_paths": [
     "docs/handoff.md",
+    "specs/spec021/README.md",
     "specs/spec021/results.md",
-    "src/fred_pipeline/io/gold_core.py",
-    "src/fred_pipeline/io/local_store.py",
     "src/fred_pipeline/io/postgres_store.py",
-    "src/fred_pipeline/writer/terminal_views.py",
     "tasks/postgres_gold_throughput.md",
-    "tests/test_gold_throughput.py",
-    "tests/test_terminal_views.py"
+    "tests/test_postgres_row_copy.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "ffafd13c4e281d2aa589b95a3c418f53d4f21133",
-  "project_digest": "b7e83eb49daa1404b4ab50d06b39ed519b74f52c23126faf3c77420a310ecb46",
+  "prior_head": "16f2f2781630e616ff5f87151f3a622caf20898e",
+  "project_digest": "4bc0a25f6744ff11d7ea5899b23e3a0c9c5a3e74f2769960a1cb9ac3561038a1",
   "recent_commits": [
+    "16f2f2781630e616ff5f87151f3a622caf20898e perf: reject scoped rolling candidate",
     "ffafd13c4e281d2aa589b95a3c418f53d4f21133 perf: scope rolling revision writes by entity",
     "72eeb181dda46acef737d6b0fdd0edc4e1b8d083 perf: profile historical Gold revision throughput (#118)",
     "5990ec57c03225b474445923da8668a79672791d perf: reduce Gold refresh work and bound core memory (#117)",
-    "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)",
-    "c3d499f1d016355e649f9920929f96bb3915d91d chore: move worker environment and example to project root (#114)"
+    "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)"
   ],
-  "reviewed_digest": "19ddee20dbd06b7c1bb12f7ecd2a4976d53945bef657c900671a4debcec2831a",
+  "reviewed_digest": "68aae634672c1e29517c8bd2af9a725d691623396d1eabefcab11dcea73e17ac",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-23T04:22:24Z | bounded-scalar-gold-copy
+
+Work performed: Separated serialization from PostgreSQL transfer in four bounded real-cohort probes and implemented bounded native CSV for seven scalar Gold outputs.
+Stopping point: The bulk-write candidate passes focused parity, fallback and rollback checks; statistical and scan follow-ups and clean three-pair all-output timings remain before acceptance.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Measure arithmetic-preserving statistical changes and exact validation/inventory scans, then freeze the candidate and run three clean all-output pairs.
+Verification: Four component probes preserve complete COPY hashes on the 49-ID/452,573-Silver-row cohort; ten focused PostgreSQL cases pass, including float bits, bounded owner-thread writes, fallback and rollback. Probe databases are removed; complete Gold timing and full-suite acceptance remain pending.
 
 ### Checkpoint 2026-11-23T00:41:25Z | entity-scoped-rolling-rejected
 

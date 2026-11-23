@@ -44,6 +44,11 @@ Remaining performance acceptance:
 - [ ] Improve historical revision throughput to the proposed 50% target by
   selecting a different measured bottleneck while preserving exact recovery
   behavior.
+- [x] Separate serialization from transfer in four real-cohort component
+  probes and add bounded scalar Gold CSV writes with exact-value, fallback,
+  owner-thread and rollback coverage. Complete Gold acceptance is pending.
+- [ ] Measure statistical computation and exact validation/inventory scans;
+  freeze the candidate and verify three clean all-output pairs.
 - [ ] Verify representative production-volume latency and memory on a target
   with enough capacity; bounded evidence does not establish that result.
 - [ ] Revisit the GitHub Actions account billing/spending-limit block and rerun

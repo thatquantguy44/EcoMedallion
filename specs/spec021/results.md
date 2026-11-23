@@ -353,6 +353,38 @@ source data or credentials. The next slice must target a different measured
 revision bottleneck.
 
 
+## Bounded scalar Gold COPY: serialization attribution
+
+A fresh read-only capture retains the established 49 IDs and 452,573 Silver
+rows. Four output slices from an owned full Gold build were serialized with
+the installed psycopg text formatter or native Polars CSV, including dictionary
+to frame construction in batches of at most 32,768 rows. Serialization writes
+to a temporary spool; transfer replays its bytes through COPY and commits.
+These staged component measurements separate the two costs but do not model
+their streaming overlap or establish complete Gold acceptance. Three trials
+alternate row and CSV order and preserve every sorted COPY hash.
+
+| Output | Rows | Row serialization, s | CSV serialization, s | Row transfer + commit, s | CSV transfer + commit, s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Core rolling z-scores | 64,584 | 0.1267 | 0.0250 | 0.0790 | 0.0757 |
+| Core heatmap | 16,203 | 0.0566 | 0.0095 | 0.0358 | 0.0331 |
+| Treasury rolling | 200,742 | 0.4421 | 0.0841 | 0.1690 | 0.1581 |
+| Curve-spread rolling | 87,799 | 0.1476 | 0.0308 | 0.0655 | 0.0649 |
+
+The candidate routes sufficiently large writes to the four core feature and
+three terminal rolling tables through bounded scalar frames. It leaves small
+writes, upserts, unavailable Polars and unsupported payloads on the existing
+row adapter. COPY remains on the owning thread; all batches share the original
+transaction, so a later failure rolls back earlier batches. No output row is
+omitted or recomputed differently.
+
+Ten focused PostgreSQL cases pass, covering exact float bits, CSV quoting and
+nulls, bounded batches, owner-thread execution, unsupported/native-runtime
+fallbacks, injected failures/retry and core Gold revision rollback/parity.
+Protected probe and evidence: `data/benchmarks/spec021_bulk_writes/`.
+Probe-owned databases are removed. Statistical/scan follow-ups, the complete
+suite and three clean uninstrumented all-output pairs remain pending.
+
 ## Final regression and delivery verification
 
 The complete local suite passes: **2,286 passed, 1 skipped** in 209.16 seconds.
