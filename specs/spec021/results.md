@@ -544,6 +544,27 @@ Ten gate/attribution tests pass. Earlier full-suite and acceptance results are
 carried forward; traced/staged timings do not replace them or establish the
 50% routine target, full/RSS budgets or production-scale acceptance.
 
+### Terminal plans and configuration reuse
+
+The [follow-up SQL/configuration probe](sql_config_probe.md) confirms complete
+sequential DELETE scans of 200,749 Treasury and 87,799 curve-spread rolling
+rows, with server medians of 79.084 and 46.052 ms. The benchmark read uses the
+existing primary-key index, then spills its sort; it is not evidence for a
+new index. Three plan trials and three alternating configuration pairs preserve
+all 59 Gold outputs against the retained reference, with complete profiles.
+
+Build-local content reuse hits only the second catalog load among 22 named
+YAML calls. YAML medians fall from 0.120 to 0.083 seconds, but revision-root
+medians worsen from 3.537 to 3.739 seconds and reuse loses two pairs. Reject
+the cache. A separate three-pair read probe eliminates the sort spill with
+16-MB local memory, but complete-read ranges overlap and one pair regresses;
+retain the existing setting. No runtime change is retained from either probe.
+
+Fifteen focused tests and prototype freshness/isolation checks pass; all owned
+databases are removed. Next separate benchmark-read server, materialization
+and exact as-of-selection costs before another candidate. Existing full-suite,
+full/RSS acceptance and production-verification limits remain unchanged.
+
 ## Earlier PR #117 regression and delivery verification
 
 The local suite at that delivery passed: **2,286 passed, 1 skipped** in 209.16 seconds.

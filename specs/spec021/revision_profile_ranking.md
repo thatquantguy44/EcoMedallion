@@ -1,5 +1,13 @@
 # Remaining revision costs after the shared-COPY slice
 
+The latest [SQL-plan and configuration-reuse follow-up](sql_config_probe.md)
+keeps the runtime unchanged. Full rolling DELETE scans are expected for the
+current replacement scope; the benchmark SELECT already uses its primary-key
+index. Generic YAML reuse and larger local sort memory do not establish a
+complete-workload win. Next separate benchmark-read materialization and exact
+as-of selection before another candidate; the historical ranking below retains
+its original acceptance-profile basis.
+
 The subsequent [indexed-table and sanitized SQL probe](indexed_core_zscore_probe.md)
 has completed. Keep the retained transport: the isolated comparison has
 overlapping ranges and a mixed pair result. Direct SQL explains much of the

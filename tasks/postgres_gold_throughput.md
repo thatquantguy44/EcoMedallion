@@ -67,10 +67,16 @@ Remaining performance acceptance:
   configuration/dimension/vintage-selection intervals explain most missing
   coverage; other intervals retain a 0.056-second median. See the
   [diagnostic](../specs/spec021/indexed_core_zscore_probe.md).
-- [ ] Inspect terminal rolling DELETE and benchmark-vintage SELECT plans on
-  owned clones, then measure configuration/dimension construction in the
-  located intervals. Preserve exact arithmetic, atomic recovery and the
-  existing full/RSS budgets; require three clean all-output pairs for a change.
+- [x] Inspect terminal rolling DELETE and benchmark-vintage SELECT plans and
+  measure configuration/dimension construction. Nine Gold trials preserve
+  all 59 outputs. Reject generic YAML reuse after mixed/worse revision pairs;
+  a separate three-pair sort-memory probe removes spilling but gives mixed
+  complete-read timings, so runtime settings remain unchanged. See the
+  [follow-up](../specs/spec021/sql_config_probe.md).
+- [ ] Separate benchmark-vintage server, driver materialization and exact
+  as-of-selection costs before a streaming/bounded-read candidate. Preserve
+  validation, atomic recovery and full/RSS budgets; require three clean
+  all-output pairs for any retained runtime change.
 - [ ] Revisit the GitHub Actions account billing/spending-limit block and rerun
   hosted CI, including Windows native imports, when hosted verification resumes.
   No hosted job reached a test step.

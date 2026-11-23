@@ -7,20 +7,21 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Completed indexed core z-score row/CSV comparisons and sanitized SQL diagnosis across 18 cloned revision trials; retained historical Gold revision throughput as the highest priority.
-Stopping point: Normal row/CSV write medians are 0.219/0.242 seconds with mixed pairs and overlapping ranges, so runtime routing is unchanged. SQL tracing exposes terminal rolling deletes and benchmark-vintage reads; remaining gaps cluster around configuration and dimension construction.
+Work performed: Inspected actual terminal rolling DELETE and benchmark-vintage SELECT plans, measured configuration/dimension costs, and tested build-local YAML reuse and local sort memory; historical Gold revision throughput remains the highest priority.
+Stopping point: Full rolling DELETE scans and the existing Silver index explain the plans. Reject generic YAML reuse after a 5.7% worse revision median; eliminating the SELECT sort spill gives mixed complete-read pairs. Runtime code and settings remain unchanged.
 Highest priority: Improve historical Gold revision throughput
-Next pickup: Inspect terminal rolling DELETE and benchmark-vintage SELECT plans on owned clones, then measure configuration/dimension construction within the located intervals; preserve exact outputs, atomic recovery and the retained stream's full/RSS budgets, requiring three clean pairs for any runtime candidate.
-Verification: All 18 trials match 59 Gold table counts/hashes, with complete exclusive profiles and a 0.056-second median left in other source intervals. Ten attribution/gate tests pass; all benchmark databases are removed and source/configuration trees are unchanged. Earlier 2,309-pass suite and acceptance are carried forward, not rerun; the 50% routine gate remains false and production/hosted checks remain unverified.
+Next pickup: Separate benchmark-vintage server, driver materialization and exact as-of-selection costs before a streaming or bounded-read candidate; keep the larger core/serial and parallel budgets visible, preserve validation and atomic recovery, and require three clean all-output pairs plus full/RSS budgets for any retained runtime change.
+Verification: Nine Gold trials match all 59 retained-reference table counts/hashes; six read trials preserve all 32,341 ordered rows. Complete 135-span profiles, 15 focused tests and prototype freshness/isolation checks pass. All benchmark/test databases are removed and source/configuration trees are unchanged. Earlier 2,309-pass suite and clean acceptance are carried forward; the 50% routine gate is false and production/hosted checks remain unverified.
 
 ## Next up
 
 1. Improve historical Gold revision throughput
-   Follow the [indexed-table and SQL diagnosis](../specs/spec021/indexed_core_zscore_probe.md):
-   inspect terminal rolling deletion and benchmark-vintage read plans, then
-   measure the located configuration/dimension intervals. Retain the verified
-   stream; mixed transport pairs do not justify a route change. The original
-   50% objective remains unverified and earlier rejected variants stay rejected.
+   Follow the [SQL/configuration diagnosis](../specs/spec021/sql_config_probe.md):
+   separate benchmark-vintage materialization and exact as-of processing before
+   another candidate. Keep the larger core/serial and parallel budgets visible;
+   retain the verified stream, existing deletion scope and settings. Generic
+   YAML reuse is rejected, local sort memory has mixed read timings, and the
+   original 50% objective remains unverified.
 2. Verify representative production-volume latency and memory
    Use a target with sufficient source, clone, index, WAL and temporary capacity;
    bounded cohort results do not establish production-scale acceptance.
@@ -34,28 +35,36 @@ Verification: All 18 trials match 59 Gold table counts/hashes, with complete exc
 {
   "changed_paths": [
     "docs/handoff.md",
-    "specs/spec021/indexed_core_zscore_probe.md",
     "specs/spec021/results.md",
     "specs/spec021/revision_profile_ranking.md",
+    "specs/spec021/sql_config_probe.md",
     "tasks/postgres_gold_throughput.md"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "d5c80a82af7e2633f2eaa13bf4bf73ab96c380ad",
-  "project_digest": "6bcb3ef3da68413121fe0d8971e4bf45eacad0786205b4fa29fd5c59fabe6ebc",
+  "prior_head": "08bc08242c333fc085132c23135f954dac3ccf23",
+  "project_digest": "326bb31b5401f2064393d11ab13d8d63083caa0dc8477a1ffdd0dc418dae6e98",
   "recent_commits": [
+    "08bc08242c333fc085132c23135f954dac3ccf23 docs: record indexed COPY and sanitized SQL probe results",
     "d5c80a82af7e2633f2eaa13bf4bf73ab96c380ad docs: rank retained historical Gold revision costs",
     "a0f9e12788b274ce0be51edc6209b0f12cb3e025 docs: record verified Gold stream timing and memory evidence",
     "a3008e36a931ab3eb765a87ac3afdd79fbfb5fce perf: bound scalar buffers within shared COPY streams",
-    "b082800e5e5220c87df303b548dd21bdcccf7288 perf: reduce Gold inventory and calendar validation scans",
-    "6e54bc92d905275d95c9471d8c87182f13eb4436 perf: reuse symmetric OLS products without reordering sums"
+    "b082800e5e5220c87df303b548dd21bdcccf7288 perf: reduce Gold inventory and calendar validation scans"
   ],
-  "reviewed_digest": "8cd0a938747c61dbea882463f49afc98ce24bd36c1250672f91a4b6243380331",
+  "reviewed_digest": "efb1d6fe982215c8ef974b165f8b5566b9b12f400bad505a5dd8430c9f4ec15a",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-23T16:04:29Z | terminal-plans-config-reuse-diagnosis
+
+Work performed: Inspected actual terminal rolling DELETE and benchmark-vintage SELECT plans, measured configuration/dimension costs, and tested build-local YAML reuse and local sort memory; historical Gold revision throughput remains the highest priority.
+Stopping point: Full rolling DELETE scans and the existing Silver index explain the plans. Reject generic YAML reuse after a 5.7% worse revision median; eliminating the SELECT sort spill gives mixed complete-read pairs. Runtime code and settings remain unchanged.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Separate benchmark-vintage server, driver materialization and exact as-of-selection costs before a streaming or bounded-read candidate; keep the larger core/serial and parallel budgets visible, preserve validation and atomic recovery, and require three clean all-output pairs plus full/RSS budgets for any retained runtime change.
+Verification: Nine Gold trials match all 59 retained-reference table counts/hashes; six read trials preserve all 32,341 ordered rows. Complete 135-span profiles, 15 focused tests and prototype freshness/isolation checks pass. All benchmark/test databases are removed and source/configuration trees are unchanged. Earlier 2,309-pass suite and clean acceptance are carried forward; the 50% routine gate is false and production/hosted checks remain unverified.
 
 ### Checkpoint 2026-11-23T13:50:37Z | indexed-core-copy-sql-diagnosis
 
