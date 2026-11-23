@@ -394,8 +394,9 @@ matrix and mirrors it. Products and row order within each sum remain unchanged;
 the solver, ridge fallback, residuals and full-history selection are untouched.
 The complete output hashes match in all pairs. Lead-lag medians are 0.1157
 versus 0.0942 seconds (18.6% lower); this is an isolated component result, not
-Gold wall time. Structural-break computation is unchanged and remains within
-noise. Its speculative fit-sharing change was not retained.
+Gold wall time. Structural-break computation is unchanged. An exploratory
+symmetric-product variant in its two-column fit did not establish a win and
+was excluded from the final isolated comparison.
 
 All 27 statistical tests pass, including exact RSS comparison for ordinary and
 singular matrices and an operation budget rejecting repeated symmetric products.
@@ -427,6 +428,39 @@ Protected plans and complete-call pairs are under
 `data/benchmarks/spec021_bulk_writes/{probe,scan_probe}.json`; owned probe
 databases are removed. Complete-suite and three-pair Gold acceptance remain
 pending for the combined frozen candidate.
+
+### First combined bulk/statistics/scan candidate rejected
+
+The clean comparison uses baseline `16f2f27` and candidate `b082800` with three
+alternating pairs, the established 49-ID/452,573-Silver-row capture and fixed
+benchmark date 2026-11-19. All 59 Gold data-table counts/hashes match in all
+five workloads in every pair. No SQL-attribution diagnostic flag is enabled.
+
+| Workload | Baseline median, s | Candidate median, s | Reduction |
+| --- | ---: | ---: | ---: |
+| Unchanged | 2.642 | 2.372 | 10.2% |
+| Append | 2.359 | 2.283 | 3.2% |
+| Historical revision | 3.239 | 3.210 | 0.9% |
+| Forced full | 84.084 | 88.390 | -5.1% |
+
+Revision ranges overlap widely (baseline 3.012–3.525, candidate 3.031–4.283
+seconds), so the 0.9% median is not an established improvement. Worker peak
+RSS medians regress 10.39%, exceeding the unchanged 10% budget. Bootstrap also
+regresses from 74.679 to 86.934 seconds. The combined candidate is rejected.
+Its complete elevated suite passed 2,308 tests, with 40 optional Java/MSAL
+skips and 261 existing deprecation warnings. All owned databases are removed.
+Protected full evidence: `data/benchmarks/spec021_bulk_writes/comparison/`.
+
+The revised candidate keeps the measured arithmetic and scan changes fixed
+while limiting dictionary frames to 8,192 rows and streaming consecutive native
+frames through a shared COPY session. Unsupported batches close that session
+before using the original adapter; all segments share the enclosing transaction.
+Existing native DataFrame CSV chunks remain bounded at 32,768 rows. Eleven
+focused PostgreSQL checks pass, including the smaller resource bound, one COPY
+for supported frames, midstream fallback, exact values and complete rollback.
+A revised full suite and three fresh clean comparisons remain pending. The
+initial serialization probe used psycopg 3.3.5 and Polars 1.42.1; its staged
+32,768-row timings are diagnostic evidence, not the revised stream's acceptance.
 
 ## Final regression and delivery verification
 

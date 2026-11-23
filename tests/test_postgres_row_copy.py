@@ -53,6 +53,33 @@ def test_scalar_gold_copy_is_bounded_on_owner_and_preserves_values(
         owner = threading.get_ident()
         original = pl.DataFrame.write_csv
         batches = []
+        copies = []
+        connection = wh._pg_conn
+
+        class Cursor:
+            def __init__(self, cursor):
+                self.cursor = cursor
+
+            def __enter__(self):
+                self.cursor.__enter__()
+                return self
+
+            def __exit__(self, *args):
+                return self.cursor.__exit__(*args)
+
+            def __getattr__(self, name):
+                return getattr(self.cursor, name)
+
+            def copy(self, statement, *args, **kwargs):
+                copies.append(statement)
+                return self.cursor.copy(statement, *args, **kwargs)
+
+        class Connection:
+            def cursor(self, *args, **kwargs):
+                return Cursor(connection.cursor(*args, **kwargs))
+
+            def __getattr__(self, name):
+                return getattr(connection, name)
 
         def observe(frame, *args, **kwargs):
             assert threading.get_ident() == owner
@@ -60,8 +87,10 @@ def test_scalar_gold_copy_is_bounded_on_owner_and_preserves_values(
             return original(frame, *args, **kwargs)
 
         monkeypatch.setattr(pl.DataFrame, "write_csv", observe)
+        monkeypatch.setattr(wh, "_pg_conn", Connection())
         assert wh._insert("gold_fred_series_zscore_rolling", rows) == len(rows)
-        assert batches and sum(batches) == len(rows) and max(batches) <= 32768
+        assert batches and sum(batches) == len(rows) and max(batches) <= 8192
+        assert len(copies) == 1
         query = "SELECT series_id, observation_date, \"window\", encode(float8send(value), 'hex') AS bits, change, encode(float8send(pct_change), 'hex') AS pct_bits, zscore, percentile FROM {} ORDER BY observation_date"
         assert wh.query(query.format("gold_fred_series_zscore_rolling")) == wh.query(
             query.format("gold_row_reference")
@@ -138,5 +167,24 @@ def test_scalar_gold_copy_works_without_polars(postgres_dsn, monkeypatch):
         assert wh.query("SELECT COUNT(*) n FROM gold_fred_series_zscore_rolling") == [
             {"n": 2048}
         ]
+    finally:
+        wh.close()
+
+
+def test_scalar_gold_copy_can_switch_adapters_between_bounded_segments(postgres_dsn):
+    pytest.importorskip("polars")
+    wh = PostgresWarehouse(PipelineConfig(), dsn=postgres_dsn)
+    try:
+        rows = scalar_rows(16385)
+        for row in rows[8192:16384]:
+            row["series_id"] = {"payload": [1, 2]}
+        wh._insert("gold_fred_series_zscore_rolling", rows)
+        assert wh.query("SELECT COUNT(*) n FROM gold_fred_series_zscore_rolling") == [
+            {"n": 16385}
+        ]
+        assert wh.query(
+            "SELECT COUNT(*) n FROM gold_fred_series_zscore_rolling WHERE series_id=?",
+            ('{"payload": [1, 2]}',),
+        ) == [{"n": 8192}]
     finally:
         wh.close()

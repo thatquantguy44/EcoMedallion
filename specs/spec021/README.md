@@ -35,6 +35,8 @@ baseline. Characterize existing Spec 018 incremental paths and COPY writes first
   feature tables and three terminal rolling tables. Include frame construction
   in measurements; retain row adaptation for unsupported values, missing
   Polars, small writes and upserts. Commit only after every batch succeeds.
+  Dictionary frames are limited to 8,192 rows and share COPY while supported;
+  existing native DataFrame CSV chunks remain bounded at 32,768 rows.
 - Remove intermediate rolling output lists while retaining the public list API
   and exact prefix-sum arithmetic, windows, ties and date order.
 - Bound core computation to 16 live series histories by default, retaining the

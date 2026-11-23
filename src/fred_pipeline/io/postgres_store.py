@@ -13,7 +13,7 @@ import logging
 import os
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 from itertools import chain
 from types import TracebackType
 from typing import TYPE_CHECKING, Any
@@ -60,6 +60,7 @@ _BULK_GOLD_TABLES = frozenset(
     }
 )
 _COPY_BATCH_ROWS = 32768
+_SCALAR_COPY_BATCH_ROWS = 8192
 
 log = logging.getLogger("fred_pipeline")
 
@@ -562,7 +563,7 @@ class PostgresWarehouse:
             self._pg_conn.commit()
         return df.height
 
-    def _copy_frame_csv(self, relation: str, frame: Any) -> None:
+    def _copy_frame_csv(self, relation: str, frame: Any, *, writer=None) -> None:
         import polars as pl
 
         # Preserve the exact Python float value for Float32 and _encode's
@@ -573,10 +574,13 @@ class PostgresWarehouse:
             if typ in (pl.Boolean, pl.Float32)
         ]
         encoded = frame.with_columns(casts) if casts else frame
-        command = f"COPY {relation} ({_pg_column_list(frame.columns)}) FROM STDIN (FORMAT CSV)"
-        with self._pg_conn.cursor() as cur, cur.copy(command) as copy:
+        with ExitStack() as stack:
+            if writer is None:
+                command = f"COPY {relation} ({_pg_column_list(frame.columns)}) FROM STDIN (FORMAT CSV)"
+                cur = stack.enter_context(self._pg_conn.cursor())
+                writer = stack.enter_context(cur.copy(command))
             for batch in encoded.iter_slices(n_rows=_COPY_BATCH_ROWS):
-                copy.write(batch.write_csv(include_header=False))
+                writer.write(batch.write_csv(include_header=False))
 
     def _copy_scalar_rows(self, relation, columns, rows):
         try:
@@ -584,23 +588,37 @@ class PostgresWarehouse:
         except (ImportError, OSError):
             return False
         scalar = {pl.String, pl.Null, pl.Boolean, pl.Date, pl.Float32, pl.Float64}
-        for first in range(0, len(rows), _COPY_BATCH_ROWS):
-            batch = rows[first : first + _COPY_BATCH_ROWS]
-            try:
-                frame = pl.from_dicts(batch, schema=columns, infer_schema_length=None)
-            except (pl.exceptions.PolarsError, TypeError, ValueError):
-                frame = None
-            if frame is not None and all(
-                typ in scalar or typ.is_integer() for typ in frame.dtypes
-            ):
-                self._copy_frame_csv(relation, frame)
-            else:
-                # Fall back before this batch writes anything. Earlier batches
-                # remain in the same enclosing transaction and roll back too.
-                self._copy_rows(
-                    relation, columns, ([row.get(c) for c in columns] for row in batch)
-                )
-            del frame
+        with ExitStack() as stack:
+            writer = None
+            for first in range(0, len(rows), _SCALAR_COPY_BATCH_ROWS):
+                batch = rows[first : first + _SCALAR_COPY_BATCH_ROWS]
+                try:
+                    frame = pl.from_dicts(
+                        batch, schema=columns, infer_schema_length=None
+                    )
+                except (pl.exceptions.PolarsError, TypeError, ValueError):
+                    frame = None
+                if frame is not None and all(
+                    typ in scalar or typ.is_integer() for typ in frame.dtypes
+                ):
+                    # Stream bounded frames through one COPY, rather than
+                    # restarting the server's bulk-insert state per frame.
+                    if writer is None:
+                        command = f"COPY {relation} ({_pg_column_list(columns)}) FROM STDIN (FORMAT CSV)"
+                        cur = stack.enter_context(self._pg_conn.cursor())
+                        writer = stack.enter_context(cur.copy(command))
+                    self._copy_frame_csv(relation, frame, writer=writer)
+                else:
+                    # End CSV before switching adapters; all segments still
+                    # share the original enclosing transaction and rollback.
+                    stack.close()
+                    writer = None
+                    self._copy_rows(
+                        relation,
+                        columns,
+                        ([row.get(c) for c in columns] for row in batch),
+                    )
+                del frame
         return True
 
     def _copy_rows(

@@ -7,18 +7,18 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Completed measured bulk-write and symmetric OLS changes with exact single-pass Latest inventory and grouped market-calendar validation.
-Stopping point: Focused checks and three alternating scan comparisons pass; the complete regression suite and three clean all-output Gold pairs remain before accepting the candidate.
+Work performed: Rejected the first combined bulk/statistics/scan trial for a 10.39% RSS regression and negligible revision gain, then reduced dictionary frames to 8,192 rows within a shared COPY stream.
+Stopping point: The revised stream passes exact-value, resource-bound, fallback and rollback checks; its complete suite and three fresh all-output Gold pairs remain before acceptance.
 Highest priority: Improve historical Gold revision throughput
-Next pickup: Finish the full suite, compare the frozen candidate against 16f2f27 in three alternating uninstrumented all-output pairs, then keep or revert based on complete evidence.
-Verification: All 69 focused scan/calendar/core cases pass on SQLite and PostgreSQL, retaining duplicate/null/name checks and rollback. Three exact scan pairs have inventory medians 0.0497 versus 0.0344 seconds and calendar medians 0.1247 versus 0.0972 seconds; earlier write/statistics evidence is carried forward. Probe databases are removed; complete Gold timing and full-suite acceptance remain pending.
+Next pickup: Finish the revised full suite and compare the frozen stream against 16f2f27 in three fresh clean pairs, retaining exact outputs and the existing 10% full/RSS budgets.
+Verification: Eleven focused PostgreSQL cases pass for the revised stream. The rejected b082800 trial matches all 59 Gold tables in all five workloads across three pairs, but revision improves only 0.9% and RSS rises 10.39%; its suite passed 2,308 tests with 40 optional skips. All trial databases are removed; revised complete-suite and timing acceptance remain pending.
 
 ## Next up
 
 1. Improve historical Gold revision throughput
-   Complete the measured bulk-write, statistical and scan follow-ups, then
-   verify three clean all-output pairs. Entity-scoped DGS10 rolling writes
-   remain rejected; component wins do not establish complete Gold acceptance.
+   Verify the smaller-buffer shared-COPY candidate with the complete suite and
+   three fresh clean all-output pairs. The first combined candidate and the
+   older entity-scoped rolling candidate remain rejected; preserve all budgets.
 2. Verify representative production-volume latency and memory
    Use a target with sufficient source, clone, index, WAL and temporary capacity;
    bounded cohort results do not establish production-scale acceptance.
@@ -32,29 +32,36 @@ Verification: All 69 focused scan/calendar/core cases pass on SQLite and Postgre
 {
   "changed_paths": [
     "docs/handoff.md",
+    "specs/spec021/README.md",
     "specs/spec021/results.md",
-    "src/fred_pipeline/io/gold_calendars.py",
-    "src/fred_pipeline/io/local_store.py",
-    "tasks/postgres_gold_throughput.md",
-    "tests/test_gold_scan_costs.py"
+    "src/fred_pipeline/io/postgres_store.py",
+    "tests/test_postgres_row_copy.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "6e54bc92d905275d95c9471d8c87182f13eb4436",
-  "project_digest": "9b39a3fdbab4044bec5f73b2e1fcdf393128fee1e064162109d689f2e399694f",
+  "prior_head": "b082800e5e5220c87df303b548dd21bdcccf7288",
+  "project_digest": "b4bc73fb8242bd49949e080f0984df7316f7c2e2c42b98fcdde34a799ef18336",
   "recent_commits": [
+    "b082800e5e5220c87df303b548dd21bdcccf7288 perf: reduce Gold inventory and calendar validation scans",
     "6e54bc92d905275d95c9471d8c87182f13eb4436 perf: reuse symmetric OLS products without reordering sums",
     "a449da3ca5008c9f1d94a1729379804aba517500 perf: batch scalar Gold writes through native CSV",
     "16f2f2781630e616ff5f87151f3a622caf20898e perf: reject scoped rolling candidate",
-    "ffafd13c4e281d2aa589b95a3c418f53d4f21133 perf: scope rolling revision writes by entity",
-    "72eeb181dda46acef737d6b0fdd0edc4e1b8d083 perf: profile historical Gold revision throughput (#118)"
+    "ffafd13c4e281d2aa589b95a3c418f53d4f21133 perf: scope rolling revision writes by entity"
   ],
-  "reviewed_digest": "c5d26bf6ae25a8ed1ff196f79c89f72dc71237910de5541182a2a8c5d172c554",
+  "reviewed_digest": "8764f36469d4c5e11aa332a5b0bd5e4c9c702c16ab0961c21895d8ea33c91cb1",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-23T12:37:48Z | bounded-copy-stream-retune
+
+Work performed: Rejected the first combined bulk/statistics/scan trial for a 10.39% RSS regression and negligible revision gain, then reduced dictionary frames to 8,192 rows within a shared COPY stream.
+Stopping point: The revised stream passes exact-value, resource-bound, fallback and rollback checks; its complete suite and three fresh all-output Gold pairs remain before acceptance.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Finish the revised full suite and compare the frozen stream against 16f2f27 in three fresh clean pairs, retaining exact outputs and the existing 10% full/RSS budgets.
+Verification: Eleven focused PostgreSQL cases pass for the revised stream. The rejected b082800 trial matches all 59 Gold tables in all five workloads across three pairs, but revision improves only 0.9% and RSS rises 10.39%; its suite passed 2,308 tests with 40 optional skips. All trial databases are removed; revised complete-suite and timing acceptance remain pending.
 
 ### Checkpoint 2026-11-23T10:15:31Z | measured-gold-validation-scans
 
