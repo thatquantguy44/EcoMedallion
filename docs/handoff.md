@@ -7,18 +7,19 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Rejected the first combined bulk/statistics/scan trial for a 10.39% RSS regression and negligible revision gain, then reduced dictionary frames to 8,192 rows within a shared COPY stream.
-Stopping point: The revised stream passes exact-value, resource-bound, fallback and rollback checks; its complete suite and three fresh all-output Gold pairs remain before acceptance.
+Work performed: Completed serialization/transfer attribution, bounded shared-COPY writes, exact symmetric OLS reuse and inventory/calendar scan improvements; rejected the first memory-regressing variant and retained the measured 8,192-row stream.
+Stopping point: The bounded slice is verified and retained, with faster routine medians and full/RSS budgets satisfied; the original 50% objective and production-volume acceptance remain unverified.
 Highest priority: Improve historical Gold revision throughput
-Next pickup: Finish the revised full suite and compare the frozen stream against 16f2f27 in three fresh clean pairs, retaining exact outputs and the existing 10% full/RSS budgets.
-Verification: Eleven focused PostgreSQL cases pass for the revised stream. The rejected b082800 trial matches all 59 Gold tables in all five workloads across three pairs, but revision improves only 0.9% and RSS rises 10.39%; its suite passed 2,308 tests with 40 optional skips. All trial databases are removed; revised complete-suite and timing acceptance remain pending.
+Next pickup: Profile remaining historical-revision costs before further changes and obtain a representative-capacity target to establish the original timing/memory objective; preserve readiness policy and stopped ECB schedules.
+Verification: Three clean 16f2f27/a3008e3 pairs match all 59 Gold tables in five workloads on 452,573 Silver rows. Median reductions are 7.7% unchanged, 8.9% append, 13.1% revision and 2.7% full; worker RSS rises 7.94%, within 10%. Complete suite: 2,309 passed, 40 optional skips, 261 deprecation warnings. Benchmark/test databases are removed; the 50% incremental routine gate is false and production-scale performance is unverified.
 
 ## Next up
 
 1. Improve historical Gold revision throughput
-   Verify the smaller-buffer shared-COPY candidate with the complete suite and
-   three fresh clean all-output pairs. The first combined candidate and the
-   older entity-scoped rolling candidate remain rejected; preserve all budgets.
+   Retain the verified bounded slice and profile remaining measured costs.
+   Its 13.1% revision improvement against an already optimized baseline does
+   not establish the original 50% objective. The earlier rejected variants
+   remain rejected; preserve all timing, memory and correctness budgets.
 2. Verify representative production-volume latency and memory
    Use a target with sufficient source, clone, index, WAL and temporary capacity;
    bounded cohort results do not establish production-scale acceptance.
@@ -34,26 +35,33 @@ Verification: Eleven focused PostgreSQL cases pass for the revised stream. The r
     "docs/handoff.md",
     "specs/spec021/README.md",
     "specs/spec021/results.md",
-    "src/fred_pipeline/io/postgres_store.py",
-    "tests/test_postgres_row_copy.py"
+    "tasks/postgres_gold_throughput.md"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "b082800e5e5220c87df303b548dd21bdcccf7288",
-  "project_digest": "b4bc73fb8242bd49949e080f0984df7316f7c2e2c42b98fcdde34a799ef18336",
+  "prior_head": "a3008e36a931ab3eb765a87ac3afdd79fbfb5fce",
+  "project_digest": "2db9d276114161e890edecce5b4a19cd10d746624fefc6bbd6a0427abf34d57f",
   "recent_commits": [
+    "a3008e36a931ab3eb765a87ac3afdd79fbfb5fce perf: bound scalar buffers within shared COPY streams",
     "b082800e5e5220c87df303b548dd21bdcccf7288 perf: reduce Gold inventory and calendar validation scans",
     "6e54bc92d905275d95c9471d8c87182f13eb4436 perf: reuse symmetric OLS products without reordering sums",
     "a449da3ca5008c9f1d94a1729379804aba517500 perf: batch scalar Gold writes through native CSV",
-    "16f2f2781630e616ff5f87151f3a622caf20898e perf: reject scoped rolling candidate",
-    "ffafd13c4e281d2aa589b95a3c418f53d4f21133 perf: scope rolling revision writes by entity"
+    "16f2f2781630e616ff5f87151f3a622caf20898e perf: reject scoped rolling candidate"
   ],
-  "reviewed_digest": "8764f36469d4c5e11aa332a5b0bd5e4c9c702c16ab0961c21895d8ea33c91cb1",
+  "reviewed_digest": "f9caa3aea7931968ca2d3d65dd8b1f271be40c22138ba7b9b9c832eb9468de9e",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-23T13:05:19Z | bounded-gold-stream-verified
+
+Work performed: Completed serialization/transfer attribution, bounded shared-COPY writes, exact symmetric OLS reuse and inventory/calendar scan improvements; rejected the first memory-regressing variant and retained the measured 8,192-row stream.
+Stopping point: The bounded slice is verified and retained, with faster routine medians and full/RSS budgets satisfied; the original 50% objective and production-volume acceptance remain unverified.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Profile remaining historical-revision costs before further changes and obtain a representative-capacity target to establish the original timing/memory objective; preserve readiness policy and stopped ECB schedules.
+Verification: Three clean 16f2f27/a3008e3 pairs match all 59 Gold tables in five workloads on 452,573 Silver rows. Median reductions are 7.7% unchanged, 8.9% append, 13.1% revision and 2.7% full; worker RSS rises 7.94%, within 10%. Complete suite: 2,309 passed, 40 optional skips, 261 deprecation warnings. Benchmark/test databases are removed; the 50% incremental routine gate is false and production-scale performance is unverified.
 
 ### Checkpoint 2026-11-23T12:37:48Z | bounded-copy-stream-retune
 

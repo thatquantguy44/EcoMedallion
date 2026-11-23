@@ -37,6 +37,10 @@ baseline. Characterize existing Spec 018 incremental paths and COPY writes first
   Polars, small writes and upserts. Commit only after every batch succeeds.
   Dictionary frames are limited to 8,192 rows and share COPY while supported;
   existing native DataFrame CSV chunks remain bounded at 32,768 rows.
+- Reuse symmetric OLS normal-equation products without changing each sum's
+  input order, solver or residual arithmetic. Gather Latest inventory in one
+  grouped scan and group market-calendar dates while retaining complete
+  cardinality, uniqueness, null, name and date-bound validation.
 - Remove intermediate rolling output lists while retaining the public list API
   and exact prefix-sum arithmetic, windows, ties and date order.
 - Bound core computation to 16 live series histories by default, retaining the

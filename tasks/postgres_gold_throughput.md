@@ -49,8 +49,11 @@ Remaining performance acceptance:
   owner-thread and rollback coverage. Complete Gold acceptance is pending.
 - [x] Measure statistical computation and exact validation/inventory scans,
   retaining exact outputs, missing/duplicate/null checks and full recovery.
-- [ ] Verify the combined candidate with the full suite and three clean
-  all-output pairs; reject changes that fail complete timing/parity gates.
+- [x] Verify the combined candidate with the full suite and three clean
+  all-output pairs. Reject the first RSS-regressing variant; retain the
+  8,192-row shared-COPY stream with 13.1% lower revision time, exact outputs
+  and full/RSS budgets satisfied. The 50% incremental routine gate is false;
+  original-target and production-volume acceptance remain unverified.
 - [ ] Verify representative production-volume latency and memory on a target
   with enough capacity; bounded evidence does not establish that result.
 - [ ] Revisit the GitHub Actions account billing/spending-limit block and rerun

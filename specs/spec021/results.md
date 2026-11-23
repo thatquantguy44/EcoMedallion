@@ -360,8 +360,9 @@ rows. Four output slices from an owned full Gold build were serialized with
 the installed psycopg text formatter or native Polars CSV, including dictionary
 to frame construction in batches of at most 32,768 rows. Serialization writes
 to a temporary spool; transfer replays its bytes through COPY and commits.
+Transfer targets retain the column layout without the production indexes.
 These staged component measurements separate the two costs but do not model
-their streaming overlap or establish complete Gold acceptance. Three trials
+their streaming overlap or indexed Gold write cost. Three trials
 alternate row and CSV order and preserve every sorted COPY hash.
 
 | Output | Rows | Row serialization, s | CSV serialization, s | Row transfer + commit, s | CSV transfer + commit, s |
@@ -398,8 +399,9 @@ Gold wall time. Structural-break computation is unchanged. An exploratory
 symmetric-product variant in its two-column fit did not establish a win and
 was excluded from the final isolated comparison.
 
-All 27 statistical tests pass, including exact RSS comparison for ordinary and
-singular matrices and an operation budget rejecting repeated symmetric products.
+All 27 statistical tests pass, including exact residual-sum-of-squares comparison
+for ordinary and singular matrices and an operation budget rejecting repeated
+symmetric products.
 Protected CPU evidence: `data/benchmarks/spec021_bulk_writes/stats_probe.json`.
 
 ### Exact inventory and validation scan follow-up
@@ -462,9 +464,53 @@ A revised full suite and three fresh clean comparisons remain pending. The
 initial serialization probe used psycopg 3.3.5 and Polars 1.42.1; its staged
 32,768-row timings are diagnostic evidence, not the revised stream's acceptance.
 
-## Final regression and delivery verification
+### Retained shared-COPY stream: three fresh clean pairs
 
-The complete local suite passes: **2,286 passed, 1 skipped** in 209.16 seconds.
+Baseline `16f2f2781630e616ff5f87151f3a622caf20898e` and candidate
+`a3008e36a931ab3eb765a87ac3afdd79fbfb5fce` use three fresh alternating
+pairs, 49 IDs, 452,573 Silver rows and benchmark date 2026-11-19. All 59 Gold
+data tables match complete row counts and sorted SHA-256 hashes in every
+workload: 15 workload comparisons and 885 table comparisons. Profile samples
+are complete and no additional diagnostic flag is enabled. This compares the
+incremental slice against an already optimized baseline.
+
+| Workload | Baseline median, s | Stream median, s | Reduction |
+| --- | ---: | ---: | ---: |
+| Bootstrap/upgrade | 80.887 | 81.067 | -0.2% |
+| Unchanged | 2.332 | 2.153 | 7.7% |
+| Append | 2.304 | 2.098 | 8.9% |
+| Historical revision | 3.400 | 2.954 | 13.1% |
+| Forced full | 85.124 | 82.827 | 2.7% |
+
+Each paired historical-revision run is faster. Revision ranges are
+3.122–3.434 seconds for baseline and 2.857–3.313 seconds for candidate; these
+three-trial cohort results are not a production-volume latency guarantee.
+Median worker peak RSS is 410.953 versus 443.578 MiB, a **7.94% increase**
+within the existing 10% budget. This gate compares medians of worker peaks;
+observed peak ranges are 385.297–455.453 versus 432.141–479.625 MiB. The
+full-build budget also passes. Dictionary
+construction is bounded to 8,192 rows and normal scalar writes use a shared
+COPY session; native DataFrame chunks retain their 32,768-row bound.
+
+Retain this stream with the measured OLS and scan changes. The harness's 50%
+incremental routine gate remains **false**; neither this comparison nor a
+cross-study calculation establishes the original pre-Spec021 or production-
+volume target. The earlier 32,768-row/per-frame-COPY candidate remains rejected.
+
+The final elevated suite passes **2,309 tests**, with **40 optional skips**
+(Java-dependent Spark and unavailable MSAL) and 261 deprecation warnings in
+209.90 seconds. Changed Python files pass Ruff lint/formatting. Owned benchmark
+and integration-test database counts are both verified zero. Source capture is
+read-only; no provider request, live schema migration, schedule edit or Dagster
+worker restart was performed. Hosted/Windows verification remains deferred.
+Protected complete evidence:
+`data/benchmarks/spec021_bulk_writes/comparison_stream/`; the complete-suite
+log and the earlier rejected comparison remain alongside it. This acceptance
+does not weaken dataset readiness thresholds or establish production capacity.
+
+## Earlier PR #117 regression and delivery verification
+
+The local suite at that delivery passed: **2,286 passed, 1 skipped** in 209.16 seconds.
 The sole skip is optional PySpark, which is unavailable locally. Eighteen
 pre-existing `datetime.utcnow` deprecation warnings remain in backfill tests.
 The suite explicitly supplies a UUID-owned disposable PostgreSQL target for
