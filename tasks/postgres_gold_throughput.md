@@ -61,9 +61,16 @@ Remaining performance acceptance:
   and the serial catch-all are largest; core rolling writes are the first
   concrete table-specific probe. See the
   [ranking](../specs/spec021/revision_profile_ranking.md).
-- [ ] Diagnose indexed core rolling z-score transport and close the remaining
-  uninstrumented wall-time gap before another optimization; preserve exact
-  arithmetic, recovery and the existing memory/full-build budgets.
+- [x] Probe indexed core rolling z-score transport and investigate the missing
+  wall time with sanitized SQL tracing. Eighteen cloned revision trials match
+  all 59 outputs; mixed normal transport pairs retain CSV. SQL and located
+  configuration/dimension/vintage-selection intervals explain most missing
+  coverage; other intervals retain a 0.056-second median. See the
+  [diagnostic](../specs/spec021/indexed_core_zscore_probe.md).
+- [ ] Inspect terminal rolling DELETE and benchmark-vintage SELECT plans on
+  owned clones, then measure configuration/dimension construction in the
+  located intervals. Preserve exact arithmetic, atomic recovery and the
+  existing full/RSS budgets; require three clean all-output pairs for a change.
 - [ ] Revisit the GitHub Actions account billing/spending-limit block and rerun
   hosted CI, including Windows native imports, when hosted verification resumes.
   No hosted job reached a test step.

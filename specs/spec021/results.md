@@ -520,6 +520,30 @@ An additional 0.514 seconds remains unattributed with SQL tracing disabled.
 See the [complete ranking and measurement limits](revision_profile_ranking.md).
 No new benchmark or runtime change was made for this re-analysis.
 
+### Indexed core z-score and sanitized SQL probe
+
+The [indexed-table diagnostic](indexed_core_zscore_probe.md) uses 18 fresh
+clones of one matching pending-revision seed: three normal row/CSV pairs,
+three staged serialization/transfer pairs, three SQL-only traces and three
+traces with targeted computation coverage. All 59 Gold table counts/hashes
+match in every trial; owned databases are removed and runtime code is unchanged.
+
+Normal target-write medians are 0.219 seconds for row COPY and 0.242 seconds
+for CSV, but CSV is slower in only two pairs and the ranges overlap. Staged
+serialization medians are 0.178/0.031 seconds, while indexed transfer takes
+0.201/0.221 seconds. These component probes do not establish an end-to-end
+winner, so the retained CSV route remains in place.
+
+SQL-only direct-root read/delete medians are 0.253/0.294 seconds, with a
+0.211-second residual. Additional coverage finds NS factors and dependency
+keys small; saved offsets locate most remaining time around configuration,
+dimension construction and benchmark-vintage selection, leaving a 0.056-second
+median in other intervals. Prioritize query plans for terminal rolling deletes
+and the benchmark-vintage read, then measure configuration/dimension reuse.
+Ten gate/attribution tests pass. Earlier full-suite and acceptance results are
+carried forward; traced/staged timings do not replace them or establish the
+50% routine target, full/RSS budgets or production-scale acceptance.
+
 ## Earlier PR #117 regression and delivery verification
 
 The local suite at that delivery passed: **2,286 passed, 1 skipped** in 209.16 seconds.

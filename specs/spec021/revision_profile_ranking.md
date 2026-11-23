@@ -1,5 +1,13 @@
 # Remaining revision costs after the shared-COPY slice
 
+The subsequent [indexed-table and sanitized SQL probe](indexed_core_zscore_probe.md)
+has completed. Keep the retained transport: the isolated comparison has
+overlapping ranges and a mixed pair result. Direct SQL explains much of the
+new profiles' missing category, with terminal rolling deletes and the
+benchmark-vintage Silver read now concrete follow-ups. The ranking below
+remains the historical acceptance-profile analysis; it is not recalculated
+from the later diagnostic timings.
+
 This is a read-only re-analysis of the retained three-pair acceptance evidence
 in [results](results.md), not another benchmark or an optimization. Baseline
 `16f2f2781630e616ff5f87151f3a622caf20898e` and retained candidate
