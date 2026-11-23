@@ -401,6 +401,33 @@ All 27 statistical tests pass, including exact RSS comparison for ordinary and
 singular matrices and an operation budget rejecting repeated symmetric products.
 Protected CPU evidence: `data/benchmarks/spec021_bulk_writes/stats_probe.json`.
 
+### Exact inventory and validation scan follow-up
+
+The initial bounded `EXPLAIN (ANALYZE, BUFFERS)` comparison favors grouped
+Latest inventory (44.7 ms versus 57.0 ms for the two original statements) and
+grouped market-calendar date counts (92.8 versus 118.4 ms). A grouped date-
+dimension alternative is slower (27.9 versus 23.3 ms) and is not retained.
+No index, server setting, schema or integrity threshold is changed.
+
+The inventory now returns one grouped summary per series and combines those
+small summaries into the original IDs, global usable bounds and complete row
+count. Empty/all-missing series, duplicate rows and null missing flags retain
+their previous semantics. Market-calendar validation groups date multiplicity
+before counting distinct non-null dates; missing/duplicate/null dates and
+unexpected/null calendar names still invalidate reuse.
+
+Three alternating complete-call comparisons in an owned bounded database have
+exact results. Inventory medians are 0.0497 versus 0.0344 seconds; calendar
+validation medians are 0.1247 versus 0.0972 seconds. The hash plan still spills
+to temporary storage (7,272 KiB in the recorded plan) and increases temporary
+block writes, so this is not a server-memory or temporary-I/O reduction claim.
+All 69 focused inventory/calendar/core tests pass on SQLite and PostgreSQL,
+including damage recovery, rule changes and transaction failure/retry.
+Protected plans and complete-call pairs are under
+`data/benchmarks/spec021_bulk_writes/{probe,scan_probe}.json`; owned probe
+databases are removed. Complete-suite and three-pair Gold acceptance remain
+pending for the combined frozen candidate.
+
 ## Final regression and delivery verification
 
 The complete local suite passes: **2,286 passed, 1 skipped** in 209.16 seconds.

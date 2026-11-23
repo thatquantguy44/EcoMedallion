@@ -7,11 +7,11 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Added measured symmetric OLS product reuse after bounded scalar Gold CSV writes, preserving each sum's original floating-point order.
-Stopping point: Lead-lag component medians improve from 0.1157 to 0.0942 seconds with exact outputs; validation/inventory scan follow-ups and complete Gold acceptance remain pending.
+Work performed: Completed measured bulk-write and symmetric OLS changes with exact single-pass Latest inventory and grouped market-calendar validation.
+Stopping point: Focused checks and three alternating scan comparisons pass; the complete regression suite and three clean all-output Gold pairs remain before accepting the candidate.
 Highest priority: Improve historical Gold revision throughput
-Next pickup: Implement and verify only measured exact validation/inventory scan changes, then freeze the candidate and run the full suite and three clean all-output pairs.
-Verification: All 27 statistical tests pass, including exact RSS and a symmetric-product operation budget; three alternating real-history CPU pairs preserve every output bit. Earlier ten PostgreSQL checks and four COPY probes are carried forward; complete Gold timing and full-suite acceptance remain pending.
+Next pickup: Finish the full suite, compare the frozen candidate against 16f2f27 in three alternating uninstrumented all-output pairs, then keep or revert based on complete evidence.
+Verification: All 69 focused scan/calendar/core cases pass on SQLite and PostgreSQL, retaining duplicate/null/name checks and rollback. Three exact scan pairs have inventory medians 0.0497 versus 0.0344 seconds and calendar medians 0.1247 versus 0.0972 seconds; earlier write/statistics evidence is carried forward. Probe databases are removed; complete Gold timing and full-suite acceptance remain pending.
 
 ## Next up
 
@@ -33,26 +33,36 @@ Verification: All 27 statistical tests pass, including exact RSS and a symmetric
   "changed_paths": [
     "docs/handoff.md",
     "specs/spec021/results.md",
-    "src/fred_pipeline/writer/regime_stats.py",
-    "tests/test_regime_stats_performance.py"
+    "src/fred_pipeline/io/gold_calendars.py",
+    "src/fred_pipeline/io/local_store.py",
+    "tasks/postgres_gold_throughput.md",
+    "tests/test_gold_scan_costs.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "a449da3ca5008c9f1d94a1729379804aba517500",
-  "project_digest": "aadba22fa29adeff29682db9e14a16e9d1c4859da2af04140c688561a7c65225",
+  "prior_head": "6e54bc92d905275d95c9471d8c87182f13eb4436",
+  "project_digest": "9b39a3fdbab4044bec5f73b2e1fcdf393128fee1e064162109d689f2e399694f",
   "recent_commits": [
+    "6e54bc92d905275d95c9471d8c87182f13eb4436 perf: reuse symmetric OLS products without reordering sums",
     "a449da3ca5008c9f1d94a1729379804aba517500 perf: batch scalar Gold writes through native CSV",
     "16f2f2781630e616ff5f87151f3a622caf20898e perf: reject scoped rolling candidate",
     "ffafd13c4e281d2aa589b95a3c418f53d4f21133 perf: scope rolling revision writes by entity",
-    "72eeb181dda46acef737d6b0fdd0edc4e1b8d083 perf: profile historical Gold revision throughput (#118)",
-    "5990ec57c03225b474445923da8668a79672791d perf: reduce Gold refresh work and bound core memory (#117)"
+    "72eeb181dda46acef737d6b0fdd0edc4e1b8d083 perf: profile historical Gold revision throughput (#118)"
   ],
-  "reviewed_digest": "6978c6f658db30d84e013c86ccf5ef570e577366ba0cddfaad1c052933fccd6b",
+  "reviewed_digest": "c5d26bf6ae25a8ed1ff196f79c89f72dc71237910de5541182a2a8c5d172c554",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-23T10:15:31Z | measured-gold-validation-scans
+
+Work performed: Completed measured bulk-write and symmetric OLS changes with exact single-pass Latest inventory and grouped market-calendar validation.
+Stopping point: Focused checks and three alternating scan comparisons pass; the complete regression suite and three clean all-output Gold pairs remain before accepting the candidate.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Finish the full suite, compare the frozen candidate against 16f2f27 in three alternating uninstrumented all-output pairs, then keep or revert based on complete evidence.
+Verification: All 69 focused scan/calendar/core cases pass on SQLite and PostgreSQL, retaining duplicate/null/name checks and rollback. Three exact scan pairs have inventory medians 0.0497 versus 0.0344 seconds and calendar medians 0.1247 versus 0.0972 seconds; earlier write/statistics evidence is carried forward. Probe databases are removed; complete Gold timing and full-suite acceptance remain pending.
 
 ### Checkpoint 2026-11-23T04:25:26Z | symmetric-ols-products
 
