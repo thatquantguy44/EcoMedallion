@@ -508,6 +508,18 @@ Protected complete evidence:
 log and the earlier rejected comparison remain alongside it. This acceptance
 does not weaken dataset readiness thresholds or establish production capacity.
 
+### Remaining revision cost ranking
+
+A read-only re-analysis of the retained acceptance profiles moves core refresh
+(0.751-second median) and other timed serial stages (0.694 seconds) ahead of
+direct-root Gold writes (0.380 seconds). Core rolling z-score writes are now
+the largest concrete write at 0.216 seconds versus 0.172 seconds in baseline;
+they are slower in all three pairs with the same emitted rows. The next
+discriminating probe is indexed, table-specific row-versus-CSV transport.
+An additional 0.514 seconds remains unattributed with SQL tracing disabled.
+See the [complete ranking and measurement limits](revision_profile_ranking.md).
+No new benchmark or runtime change was made for this re-analysis.
+
 ## Earlier PR #117 regression and delivery verification
 
 The local suite at that delivery passed: **2,286 passed, 1 skipped** in 209.16 seconds.

@@ -7,19 +7,19 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Completed serialization/transfer attribution, bounded shared-COPY writes, exact symmetric OLS reuse and inventory/calendar scan improvements; rejected the first memory-regressing variant and retained the measured 8,192-row stream.
-Stopping point: The bounded slice is verified and retained, with faster routine medians and full/RSS budgets satisfied; the original 50% objective and production-volume acceptance remain unverified.
+Work performed: Re-ranked the retained candidate's six revision profiles with exclusive accounting, baseline comparisons and an actionable table-specific investigation order.
+Stopping point: Core refresh and other timed serial stages now lead the ranking; core rolling z-score writes regress in all three pairs, and 0.514 seconds remains unattributed without SQL tracing. No runtime code was changed.
 Highest priority: Improve historical Gold revision throughput
-Next pickup: Profile remaining historical-revision costs before further changes and obtain a representative-capacity target to establish the original timing/memory objective; preserve readiness policy and stopped ECB schedules.
-Verification: Three clean 16f2f27/a3008e3 pairs match all 59 Gold tables in five workloads on 452,573 Silver rows. Median reductions are 7.7% unchanged, 8.9% append, 13.1% revision and 2.7% full; worker RSS rises 7.94%, within 10%. Complete suite: 2,309 passed, 40 optional skips, 261 deprecation warnings. Benchmark/test databases are removed; the 50% incremental routine gate is false and production-scale performance is unverified.
+Next pickup: Compare row versus CSV transport for indexed core rolling z-scores with matching revision/delete state, and use sanitized SQL attribution to close the wall-time gap before further optimization; preserve the retained stream and all existing budgets.
+Verification: Six complete 112-span profiles reproduce stored exclusive totals; all 885 prior table comparisons and the three-pair gate revalidate. Core/serial medians are 0.751/0.694 seconds; core rolling writes are 0.216 versus 0.172 seconds with equal rows. Ten attribution/gate tests pass. Earlier 2,309-pass suite is carried forward, not rerun; no database or provider work occurred, and production/50% acceptance remains unverified.
 
 ## Next up
 
 1. Improve historical Gold revision throughput
-   Retain the verified bounded slice and profile remaining measured costs.
-   Its 13.1% revision improvement against an already optimized baseline does
-   not establish the original 50% objective. The earlier rejected variants
-   remain rejected; preserve all timing, memory and correctness budgets.
+   Follow the [retained-profile ranking](../specs/spec021/revision_profile_ranking.md):
+   probe indexed core rolling z-score transport and close the uninstrumented
+   wall-time gap. Retain the verified stream; the original 50% objective remains
+   unverified and earlier rejected variants remain rejected.
 2. Verify representative production-volume latency and memory
    Use a target with sufficient source, clone, index, WAL and temporary capacity;
    bounded cohort results do not establish production-scale acceptance.
@@ -33,27 +33,35 @@ Verification: Three clean 16f2f27/a3008e3 pairs match all 59 Gold tables in five
 {
   "changed_paths": [
     "docs/handoff.md",
-    "specs/spec021/README.md",
     "specs/spec021/results.md",
+    "specs/spec021/revision_profile_ranking.md",
     "tasks/postgres_gold_throughput.md"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "a3008e36a931ab3eb765a87ac3afdd79fbfb5fce",
-  "project_digest": "2db9d276114161e890edecce5b4a19cd10d746624fefc6bbd6a0427abf34d57f",
+  "prior_head": "a0f9e12788b274ce0be51edc6209b0f12cb3e025",
+  "project_digest": "835a06cb8c255ef4b7c9b7bbf636043f6317ba1f0b531b66bdc12c21af64694e",
   "recent_commits": [
+    "a0f9e12788b274ce0be51edc6209b0f12cb3e025 docs: record verified Gold stream timing and memory evidence",
     "a3008e36a931ab3eb765a87ac3afdd79fbfb5fce perf: bound scalar buffers within shared COPY streams",
     "b082800e5e5220c87df303b548dd21bdcccf7288 perf: reduce Gold inventory and calendar validation scans",
     "6e54bc92d905275d95c9471d8c87182f13eb4436 perf: reuse symmetric OLS products without reordering sums",
-    "a449da3ca5008c9f1d94a1729379804aba517500 perf: batch scalar Gold writes through native CSV",
-    "16f2f2781630e616ff5f87151f3a622caf20898e perf: reject scoped rolling candidate"
+    "a449da3ca5008c9f1d94a1729379804aba517500 perf: batch scalar Gold writes through native CSV"
   ],
-  "reviewed_digest": "f9caa3aea7931968ca2d3d65dd8b1f271be40c22138ba7b9b9c832eb9468de9e",
+  "reviewed_digest": "c579f0eedaaa7a5bf3c77f988125149eedde8964a5cf7da747e99d691520fd4b",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-23T13:24:18Z | retained-revision-cost-ranking
+
+Work performed: Re-ranked the retained candidate's six revision profiles with exclusive accounting, baseline comparisons and an actionable table-specific investigation order.
+Stopping point: Core refresh and other timed serial stages now lead the ranking; core rolling z-score writes regress in all three pairs, and 0.514 seconds remains unattributed without SQL tracing. No runtime code was changed.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Compare row versus CSV transport for indexed core rolling z-scores with matching revision/delete state, and use sanitized SQL attribution to close the wall-time gap before further optimization; preserve the retained stream and all existing budgets.
+Verification: Six complete 112-span profiles reproduce stored exclusive totals; all 885 prior table comparisons and the three-pair gate revalidate. Core/serial medians are 0.751/0.694 seconds; core rolling writes are 0.216 versus 0.172 seconds with equal rows. Ten attribution/gate tests pass. Earlier 2,309-pass suite is carried forward, not rerun; no database or provider work occurred, and production/50% acceptance remains unverified.
 
 ### Checkpoint 2026-11-23T13:05:19Z | bounded-gold-stream-verified
 

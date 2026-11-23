@@ -56,6 +56,14 @@ Remaining performance acceptance:
   original-target and production-volume acceptance remain unverified.
 - [ ] Verify representative production-volume latency and memory on a target
   with enough capacity; bounded evidence does not establish that result.
+- [x] Re-rank retained revision costs from the six complete acceptance profiles;
+  verify exclusive accounting and all prior output comparisons. Core refresh
+  and the serial catch-all are largest; core rolling writes are the first
+  concrete table-specific probe. See the
+  [ranking](../specs/spec021/revision_profile_ranking.md).
+- [ ] Diagnose indexed core rolling z-score transport and close the remaining
+  uninstrumented wall-time gap before another optimization; preserve exact
+  arithmetic, recovery and the existing memory/full-build budgets.
 - [ ] Revisit the GitHub Actions account billing/spending-limit block and rerun
   hosted CI, including Windows native imports, when hosted verification resumes.
   No hosted job reached a test step.
