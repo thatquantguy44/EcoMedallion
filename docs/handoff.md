@@ -7,11 +7,11 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Separated serialization from PostgreSQL transfer in four bounded real-cohort probes and implemented bounded native CSV for seven scalar Gold outputs.
-Stopping point: The bulk-write candidate passes focused parity, fallback and rollback checks; statistical and scan follow-ups and clean three-pair all-output timings remain before acceptance.
+Work performed: Added measured symmetric OLS product reuse after bounded scalar Gold CSV writes, preserving each sum's original floating-point order.
+Stopping point: Lead-lag component medians improve from 0.1157 to 0.0942 seconds with exact outputs; validation/inventory scan follow-ups and complete Gold acceptance remain pending.
 Highest priority: Improve historical Gold revision throughput
-Next pickup: Measure arithmetic-preserving statistical changes and exact validation/inventory scans, then freeze the candidate and run three clean all-output pairs.
-Verification: Four component probes preserve complete COPY hashes on the 49-ID/452,573-Silver-row cohort; ten focused PostgreSQL cases pass, including float bits, bounded owner-thread writes, fallback and rollback. Probe databases are removed; complete Gold timing and full-suite acceptance remain pending.
+Next pickup: Implement and verify only measured exact validation/inventory scan changes, then freeze the candidate and run the full suite and three clean all-output pairs.
+Verification: All 27 statistical tests pass, including exact RSS and a symmetric-product operation budget; three alternating real-history CPU pairs preserve every output bit. Earlier ten PostgreSQL checks and four COPY probes are carried forward; complete Gold timing and full-suite acceptance remain pending.
 
 ## Next up
 
@@ -32,29 +32,35 @@ Verification: Four component probes preserve complete COPY hashes on the 49-ID/4
 {
   "changed_paths": [
     "docs/handoff.md",
-    "specs/spec021/README.md",
     "specs/spec021/results.md",
-    "src/fred_pipeline/io/postgres_store.py",
-    "tasks/postgres_gold_throughput.md",
-    "tests/test_postgres_row_copy.py"
+    "src/fred_pipeline/writer/regime_stats.py",
+    "tests/test_regime_stats_performance.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "16f2f2781630e616ff5f87151f3a622caf20898e",
-  "project_digest": "4bc0a25f6744ff11d7ea5899b23e3a0c9c5a3e74f2769960a1cb9ac3561038a1",
+  "prior_head": "a449da3ca5008c9f1d94a1729379804aba517500",
+  "project_digest": "aadba22fa29adeff29682db9e14a16e9d1c4859da2af04140c688561a7c65225",
   "recent_commits": [
+    "a449da3ca5008c9f1d94a1729379804aba517500 perf: batch scalar Gold writes through native CSV",
     "16f2f2781630e616ff5f87151f3a622caf20898e perf: reject scoped rolling candidate",
     "ffafd13c4e281d2aa589b95a3c418f53d4f21133 perf: scope rolling revision writes by entity",
     "72eeb181dda46acef737d6b0fdd0edc4e1b8d083 perf: profile historical Gold revision throughput (#118)",
-    "5990ec57c03225b474445923da8668a79672791d perf: reduce Gold refresh work and bound core memory (#117)",
-    "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)"
+    "5990ec57c03225b474445923da8668a79672791d perf: reduce Gold refresh work and bound core memory (#117)"
   ],
-  "reviewed_digest": "68aae634672c1e29517c8bd2af9a725d691623396d1eabefcab11dcea73e17ac",
+  "reviewed_digest": "6978c6f658db30d84e013c86ccf5ef570e577366ba0cddfaad1c052933fccd6b",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-23T04:25:26Z | symmetric-ols-products
+
+Work performed: Added measured symmetric OLS product reuse after bounded scalar Gold CSV writes, preserving each sum's original floating-point order.
+Stopping point: Lead-lag component medians improve from 0.1157 to 0.0942 seconds with exact outputs; validation/inventory scan follow-ups and complete Gold acceptance remain pending.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Implement and verify only measured exact validation/inventory scan changes, then freeze the candidate and run the full suite and three clean all-output pairs.
+Verification: All 27 statistical tests pass, including exact RSS and a symmetric-product operation budget; three alternating real-history CPU pairs preserve every output bit. Earlier ten PostgreSQL checks and four COPY probes are carried forward; complete Gold timing and full-suite acceptance remain pending.
 
 ### Checkpoint 2026-11-23T04:22:24Z | bounded-scalar-gold-copy
 

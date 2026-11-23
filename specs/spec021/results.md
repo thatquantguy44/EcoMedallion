@@ -385,6 +385,22 @@ Protected probe and evidence: `data/benchmarks/spec021_bulk_writes/`.
 Probe-owned databases are removed. Statistical/scan follow-ups, the complete
 suite and three clean uninstrumented all-output pairs remain pending.
 
+### Statistical computation follow-up
+
+Three alternating CPU pairs read DGS2/DGS10 histories in a read-only repeatable
+snapshot and compare the complete lead-lag and structural-break outputs. The
+retained change computes only the upper triangle of the OLS normal-equation
+matrix and mirrors it. Products and row order within each sum remain unchanged;
+the solver, ridge fallback, residuals and full-history selection are untouched.
+The complete output hashes match in all pairs. Lead-lag medians are 0.1157
+versus 0.0942 seconds (18.6% lower); this is an isolated component result, not
+Gold wall time. Structural-break computation is unchanged and remains within
+noise. Its speculative fit-sharing change was not retained.
+
+All 27 statistical tests pass, including exact RSS comparison for ordinary and
+singular matrices and an operation budget rejecting repeated symmetric products.
+Protected CPU evidence: `data/benchmarks/spec021_bulk_writes/stats_probe.json`.
+
 ## Final regression and delivery verification
 
 The complete local suite passes: **2,286 passed, 1 skipped** in 209.16 seconds.

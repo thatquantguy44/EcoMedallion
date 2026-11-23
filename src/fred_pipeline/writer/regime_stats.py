@@ -473,7 +473,12 @@ def _ols_rss(rows_x: list[list[float]], y: list[float]) -> float | None:
     on degenerate ones.
     """
     k = len(rows_x[0])
-    xtx = [[sum(r[i] * r[j] for r in rows_x) for j in range(k)] for i in range(k)]
+    xtx = [[0.0] * k for _ in range(k)]
+    for i in range(k):
+        for j in range(i, k):
+            # Symmetric products are identical; preserve the original row
+            # order of every sum rather than changing its floating arithmetic.
+            xtx[i][j] = xtx[j][i] = sum(r[i] * r[j] for r in rows_x)
     xty = [sum(r[i] * yv for r, yv in zip(rows_x, y)) for i in range(k)]
     theta = _solve(xtx, xty)
     if theta is None:
