@@ -7,18 +7,18 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Implemented exact entity-scoped rolling replacement for current-Latest revisions, so DGS10 rewrites its Treasury suffix and five dependent curve-spread suffixes rather than both complete rolling tables.
-Stopping point: Python/Polars rollback and 60-Gold-table forced-full parity pass; a clean uninstrumented real-cohort three-pair comparison remains before making a historical-revision timing claim.
+Work performed: Ran and rejected an exact entity-scoped DGS10 rolling-write candidate after clean all-output pairs; its implementation is reverted because historical revision regressed 20.1%.
+Stopping point: The branch retains benchmark evidence only; the candidate preserved all 59 Gold outputs but missed the routine gate, so historical revision throughput remains unresolved.
 Highest priority: Improve historical Gold revision throughput
-Next pickup: Run clean uninstrumented all-output pairs against the entity-scoped rolling candidate, record parity/timing honestly, and only then assess the historical-revision target.
-Verification: New DGS10 revision regression covers scoped writes, injected-write rollback and all 60 Gold data-table forced-full parity in Python and Polars; the elevated full suite passes with 18 existing backfill warnings, while optional local PostgreSQL checks skip without a service.
+Next pickup: Select a different measured historical-revision bottleneck; do not revive entity-scoped rolling writes without a new hypothesis that can improve complete paired timings.
+Verification: Clean three-pair baseline `72eeb18` versus rejected `ffafd13` matches all 59 Gold data tables in five workloads on 452,573 Silver rows; revision medians are 4.146 versus 4.978 seconds. Candidate rollback/parity tests and the elevated full suite pass; owned databases are removed.
 
 ## Next up
 
 1. Improve historical Gold revision throughput
-   Run uninstrumented paired output comparisons for the entity-scoped DGS10
-   rolling replacement, then assess the historical-revision target without
-   weakening exact-output or rollback requirements.
+   Select a different measured revision bottleneck. The exact entity-scoped
+   DGS10 rolling-write candidate has been rejected after it regressed clean
+   paired timing despite all-output parity.
 2. Verify representative production-volume latency and memory
    Use a target with sufficient source, clone, index, WAL and temporary capacity;
    bounded cohort results do not establish production-scale acceptance.
@@ -43,21 +43,29 @@ Verification: New DGS10 revision regression covers scoped writes, injected-write
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "72eeb181dda46acef737d6b0fdd0edc4e1b8d083",
-  "project_digest": "0b2b1b128d41df89485210331010ab74381374629f2d4c1441bcd0ca98990d4d",
+  "prior_head": "ffafd13c4e281d2aa589b95a3c418f53d4f21133",
+  "project_digest": "b7e83eb49daa1404b4ab50d06b39ed519b74f52c23126faf3c77420a310ecb46",
   "recent_commits": [
+    "ffafd13c4e281d2aa589b95a3c418f53d4f21133 perf: scope rolling revision writes by entity",
     "72eeb181dda46acef737d6b0fdd0edc4e1b8d083 perf: profile historical Gold revision throughput (#118)",
     "5990ec57c03225b474445923da8668a79672791d perf: reduce Gold refresh work and bound core memory (#117)",
     "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)",
-    "c3d499f1d016355e649f9920929f96bb3915d91d chore: move worker environment and example to project root (#114)",
-    "76fad2984d4e87411714d2adc1248f4bff6611e0 Configure persistent Power BI destinations and dedicated read-only workers (#113)"
+    "c3d499f1d016355e649f9920929f96bb3915d91d chore: move worker environment and example to project root (#114)"
   ],
-  "reviewed_digest": "0f6faa908383f1d5c0d93039b27867f53035d235139cc77cbd3452d38f400ad8",
+  "reviewed_digest": "19ddee20dbd06b7c1bb12f7ecd2a4976d53945bef657c900671a4debcec2831a",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-23T00:41:25Z | entity-scoped-rolling-rejected
+
+Work performed: Ran and rejected an exact entity-scoped DGS10 rolling-write candidate after clean all-output pairs; its implementation is reverted because historical revision regressed 20.1%.
+Stopping point: The branch retains benchmark evidence only; the candidate preserved all 59 Gold outputs but missed the routine gate, so historical revision throughput remains unresolved.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Select a different measured historical-revision bottleneck; do not revive entity-scoped rolling writes without a new hypothesis that can improve complete paired timings.
+Verification: Clean three-pair baseline `72eeb18` versus rejected `ffafd13` matches all 59 Gold data tables in five workloads on 452,573 Silver rows; revision medians are 4.146 versus 4.978 seconds. Candidate rollback/parity tests and the elevated full suite pass; owned databases are removed.
 
 ### Checkpoint 2026-11-23T00:06:23Z | entity-scoped-rolling-replacement
 

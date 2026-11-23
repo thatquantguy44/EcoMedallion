@@ -1705,9 +1705,7 @@ from fred_pipeline.terminal_views import (  # noqa: E402
     ROLLING_WINDOWS,
     _rolling_window_rows,
     compute_credit_spread_rolling,
-    compute_curve_spread_rolling_affected,
     compute_curve_spread_rolling,
-    compute_treasury_curve_rolling_affected,
     compute_treasury_curve_rolling,
 )
 
@@ -1792,63 +1790,6 @@ def test_treasury_curve_rolling_per_tenor():
     assert all(r["change"] == pytest.approx(-0.05) for r in by_tenor["2Y"])
     assert all(r["change"] == pytest.approx(0.0) for r in by_tenor["10Y"])
     assert by_tenor["2Y"][0]["tenor_months"] == 24
-
-
-def test_treasury_curve_rolling_affected_matches_full_output_suffix():
-    tenors = [TenorDef("2Y", 24, "DGS2"), TenorDef("10Y", 120, "DGS10")]
-    rows = [
-        _row(sid, (_date(2024, 1, 1) + _timedelta(days=i)).isoformat(), value)
-        for i in range(20)
-        for sid, value in (("DGS2", 4.0 + i / 100), ("DGS10", 4.2 + i / 100))
-    ]
-    full = compute_treasury_curve_rolling(rows, tenors, windows=(1, 5))
-
-    affected, bounds = compute_treasury_curve_rolling_affected(
-        rows,
-        tenors,
-        {"DGS10": ("2024-01-08", "2024-01-08")},
-        windows=(1, 5),
-    )
-
-    assert bounds == {"DGS10": ("2024-01-08", "2024-01-20")}
-    assert affected == [
-        row
-        for row in full
-        if row["series_id"] == "DGS10"
-        and "2024-01-08" <= row["observation_date"] <= "2024-01-20"
-    ]
-
-
-def test_curve_spread_rolling_affected_matches_full_output_suffix():
-    spreads = [
-        SpreadDef("T10Y2Y", "DGS10", "DGS2"),
-        SpreadDef("T2Y3M", "DGS2", "DGS3MO"),
-    ]
-    rows = [
-        _row(sid, (_date(2024, 1, 1) + _timedelta(days=i)).isoformat(), value)
-        for i in range(20)
-        for sid, value in (
-            ("DGS10", 4.2 + i / 100),
-            ("DGS2", 4.0 + i / 100),
-            ("DGS3MO", 3.8 + i / 100),
-        )
-    ]
-    full = compute_curve_spread_rolling(rows, spreads, windows=(1, 5))
-
-    affected, bounds = compute_curve_spread_rolling_affected(
-        rows,
-        spreads,
-        {"T10Y2Y": ("2024-01-08", "2024-01-08")},
-        windows=(1, 5),
-    )
-
-    assert bounds == {"T10Y2Y": ("2024-01-08", "2024-01-20")}
-    assert affected == [
-        row
-        for row in full
-        if row["spread_name"] == "T10Y2Y"
-        and "2024-01-08" <= row["observation_date"] <= "2024-01-20"
-    ]
 
 
 def test_benchmark_board_explicit_cutoff_controls_staleness_and_filters_future():

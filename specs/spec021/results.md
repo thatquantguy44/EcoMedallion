@@ -323,30 +323,34 @@ Protected diagnostic reports, profiles and source exports remain ignored under
 the reproducible cohort, commits and measured summary without source data or
 credentials.
 
-## Entity-scoped DGS10 rolling replacement
+## Rejected entity-scoped DGS10 rolling replacement
 
-The candidate now identifies current-Latest source changes after the latest
-vintage relation is refreshed. A DGS10 revision replaces only DGS10's Treasury
-rolling suffix and the suffixes of its five configured dependent curve spreads;
-unrelated Treasury tenors and curve spreads stay in place. The entire Gold
-transaction remains atomic, including those scoped deletes/inserts.
+Candidate `ffafd13` replaced only DGS10's Treasury rolling suffix and dependent
+curve-spread suffixes after current-Latest selected the revised vintage. Its
+Python/Polars tests established injected-write rollback and forced-full parity.
+An initial 252-observation bound was rejected before benchmarking: the
+established full-history floating-point prefix sums can retain tiny observable
+z-score differences after a revised value has left the mathematical window, so
+exact parity requires the affected entity's suffix.
 
-An initial 252-observation bound was rejected by an exact full-reference test.
-The rolling formulas are mathematically trailing, but their established
-full-history floating-point prefix sums can leave a tiny observable z-score
-difference after a revised value has left the mathematical window. Preserving
-the existing output contract therefore requires restating the affected entity's
-suffix, not merely its 252-row tail. This still avoids rewriting the other
-tenors and spreads in the two dominant rolling tables.
+The clean uninstrumented comparison used baseline `72eeb18` and candidate
+`ffafd13`, the same 49-ID/452,573-Silver-row snapshot, and three alternating
+pairs on 2026-11-23. All 59 Gold data-table counts and hashes match across all
+five workloads in all three pairs; all UUID-owned benchmark databases were
+removed. Despite reducing Treasury rolling writes from 200,749 to 112,950 rows,
+the populated dependent curve-spread rolling output remained 87,799 rows and
+the end-to-end historical-revision median regressed from 4.146 to 4.978 seconds
+(20.1%). Terminal-write median improved only from 0.813 to 0.745 seconds, which
+did not overcome run-to-run variation and other direct work. Unchanged also
+regressed 18.4%; append improved 31.0%; forced full regressed 6.9% and worker
+RSS 4.6%, both within their 10% budgets, but the combined 50% routine gate is
+false.
 
-The focused Python/Polars regression seeds 600 observations for DGS10 and its
-five configured counterpart legs. Its mid-history revision writes 2,100 DGS10
-Treasury rows and 10,500 dependent spread rows, rather than the prior complete
-22,332 Treasury and 33,498 spread rolling rows. It verifies rollback after an
-injected scoped-write failure and equality of every 60 Gold data table against
-a forced full rebuild. These are synthetic write-scope and parity checks, not
-real-cohort timing evidence. A clean uninstrumented three-pair comparison is
-still required before reporting a historical-revision timing result.
+The scoped implementation was reverted rather than retained as a net-negative
+change. The protected reports remain ignored under
+`data/benchmarks/spec021_entity_rolling/`; this checked-in account contains no
+source data or credentials. The next slice must target a different measured
+revision bottleneck.
 
 
 ## Final regression and delivery verification
