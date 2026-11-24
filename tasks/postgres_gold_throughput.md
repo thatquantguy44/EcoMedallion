@@ -78,10 +78,15 @@ Remaining performance acceptance:
   preserves all 32,341 ordered rows and lowers component median 31.4% in three
   pairs. Twenty-four focused checks and the 2,319-pass full suite pass; see the
   [read study](../specs/spec021/benchmark_read_probe.md).
-- [ ] Freeze the bounded benchmark-read candidate and compare all 59 outputs
-  in five workloads across three clean pairs against `c381233`; retain or
-  reject using complete timing and the unchanged full/RSS budgets. Component
-  timings do not establish acceptance or the 50% routine objective.
+- [x] Compare frozen `c381233`/`41a3fee` in three clean pairs: all 59 outputs
+  match in five workloads, but revision/append medians worsen 16.7%/3.0%.
+  Full/RSS budgets pass. Reject the candidate and restore source/config/tests
+  exactly to `c381233`; 15 restored checks pass. Its component win and green
+  candidate suite do not establish complete-workload acceptance.
+- [ ] Measure CPU and input preparation for the larger lead-lag/Treasury
+  rolling and serial-correlation budgets, retaining current concurrency,
+  exact arithmetic and recovery. Do not sum parallel elapsed spans; require
+  measured end-to-end gains and the existing all-output/full/RSS gates.
 - [ ] Revisit the GitHub Actions account billing/spending-limit block and rerun
   hosted CI, including Windows native imports, when hosted verification resumes.
   No hosted job reached a test step.

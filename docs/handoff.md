@@ -7,20 +7,20 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Separated benchmark-vintage read phases and implemented a measured exact per-series query with bounded cursor consumption; historical Gold revision throughput remains the highest priority.
-Stopping point: The candidate preserves complete read hashes and reduces read-component median 31.4%; focused and full tests pass. It is not yet accepted, pending three clean all-output workload pairs and full/RSS budgets.
+Work performed: Completed benchmark-read attribution, a bounded query candidate, its full suite and three clean all-output pairs; rejected the candidate and restored the retained runtime, reaffirming historical Gold revision throughput as the highest priority.
+Stopping point: Candidate 41a3fee improves isolated reads 31.4% but worsens revision/append medians 16.7%/3.0%; all outputs and full/RSS budgets pass. Source, configuration and tests are restored exactly to c381233, with no runtime change retained.
 Highest priority: Improve historical Gold revision throughput
-Next pickup: Compare frozen baseline c381233 and this bounded-read candidate in three clean alternating pairs across all five workloads; require all 59 outputs and existing full/RSS budgets, then retain or reject honestly without inferring the 50% objective from component gains.
-Verification: Three actual-method read pairs match all 32,341 ordered rows, with medians 90.833 versus 62.342 ms. All 24 focused checks pass; full suite passes 2,319 tests with 40 optional skips and 263 deprecation warnings in 196.42 seconds. Owned databases are removed. Complete workload/full/RSS acceptance is pending; production/hosted verification remains unverified.
+Next pickup: Measure actual CPU and input preparation for lead-lag/Treasury rolling and serial correlation; preserve current concurrency, exact arithmetic and recovery, do not sum overlapping elapsed spans, and require complete-workload gains plus all-output/full/RSS gates before retention.
+Verification: All 885 Gold table comparisons match across five workloads in three clean pairs. The rejected candidate passed 24 focused checks and 2,319 full-suite tests with 40 optional skips; full time improves 4.5% and RSS rises 0.17%. Fifteen restored checks pass, with the retained 2,309-pass suite carried forward. All owned databases are removed; the 50% routine gate is false and production/hosted checks remain unverified.
 
 ## Next up
 
 1. Improve historical Gold revision throughput
-   Complete the [bounded-read candidate](../specs/spec021/benchmark_read_probe.md)
-   with three clean all-output pairs and the unchanged full/RSS budgets before
-   retention. Keep the larger core/serial and parallel budgets visible; retain
-   the verified COPY stream, existing deletion scope and settings. The original
-   50% objective remains unverified.
+   Follow the [completed read experiment](../specs/spec021/benchmark_read_probe.md):
+   keep the restored runtime and measure CPU/input preparation on the larger
+   lead-lag/Treasury rolling and serial-correlation budgets. Preserve current
+   concurrency, the verified COPY stream, deletion scope and settings. The
+   read candidate is rejected and the original 50% objective remains unverified.
 2. Verify representative production-volume latency and memory
    Use a target with sufficient source, clone, index, WAL and temporary capacity;
    bounded cohort results do not establish production-scale acceptance.
@@ -36,27 +36,36 @@ Verification: Three actual-method read pairs match all 32,341 ordered rows, with
     "docs/handoff.md",
     "specs/spec021/benchmark_read_probe.md",
     "specs/spec021/results.md",
+    "specs/spec021/revision_profile_ranking.md",
     "src/fred_pipeline/io/postgres_store.py",
     "tasks/postgres_gold_throughput.md",
     "tests/test_postgres_benchmark_read.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "c3812331bf3bf53bc8995ab551e6843913ffa2e0",
-  "project_digest": "600c0d4d4eae2140b705f7f343f85b1d21e065ac6e4c365251d271a2260cb5f8",
+  "prior_head": "41a3fee4d50aa1d6dc5288259c1248930735e2e9",
+  "project_digest": "270c79389fc78ef7e6dd43fd3afa7b20c652721e43bc16a1805e3c7e66cb52d0",
   "recent_commits": [
+    "41a3fee4d50aa1d6dc5288259c1248930735e2e9 perf: bound benchmark vintage reads within one ordered query",
     "c3812331bf3bf53bc8995ab551e6843913ffa2e0 docs: record terminal SQL and configuration reuse probes",
     "08bc08242c333fc085132c23135f954dac3ccf23 docs: record indexed COPY and sanitized SQL probe results",
     "d5c80a82af7e2633f2eaa13bf4bf73ab96c380ad docs: rank retained historical Gold revision costs",
-    "a0f9e12788b274ce0be51edc6209b0f12cb3e025 docs: record verified Gold stream timing and memory evidence",
-    "a3008e36a931ab3eb765a87ac3afdd79fbfb5fce perf: bound scalar buffers within shared COPY streams"
+    "a0f9e12788b274ce0be51edc6209b0f12cb3e025 docs: record verified Gold stream timing and memory evidence"
   ],
-  "reviewed_digest": "b5a749d594f076584672cba3c029216049b3c66497b12cca48b46a3e90789b48",
+  "reviewed_digest": "8858f9ac3fa55594e55e7ba21e73fa24a964b7d73bdc24db07784832d0a62024",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-24T16:40:23Z | bounded-benchmark-read-rejected
+
+Work performed: Completed benchmark-read attribution, a bounded query candidate, its full suite and three clean all-output pairs; rejected the candidate and restored the retained runtime, reaffirming historical Gold revision throughput as the highest priority.
+Stopping point: Candidate 41a3fee improves isolated reads 31.4% but worsens revision/append medians 16.7%/3.0%; all outputs and full/RSS budgets pass. Source, configuration and tests are restored exactly to c381233, with no runtime change retained.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Measure actual CPU and input preparation for lead-lag/Treasury rolling and serial correlation; preserve current concurrency, exact arithmetic and recovery, do not sum overlapping elapsed spans, and require complete-workload gains plus all-output/full/RSS gates before retention.
+Verification: All 885 Gold table comparisons match across five workloads in three clean pairs. The rejected candidate passed 24 focused checks and 2,319 full-suite tests with 40 optional skips; full time improves 4.5% and RSS rises 0.17%. Fifteen restored checks pass, with the retained 2,309-pass suite carried forward. All owned databases are removed; the 50% routine gate is false and production/hosted checks remain unverified.
 
 ### Checkpoint 2026-11-24T16:12:40Z | bounded-benchmark-read-candidate
 

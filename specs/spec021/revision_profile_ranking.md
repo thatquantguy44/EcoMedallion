@@ -1,6 +1,15 @@
 # Remaining revision costs after the shared-COPY slice
 
-The latest [SQL-plan and configuration-reuse follow-up](sql_config_probe.md)
+The latest [benchmark-read experiment](benchmark_read_probe.md) is complete:
+reject `41a3fee` after a 16.7% worse revision median in three clean pairs, even
+though its isolated read improves 31.4% and all 885 table comparisons match.
+The runtime is restored to `c381233`. Fresh retained-baseline serial/core/
+parallel medians are 0.591/0.572/0.459 seconds; next measure CPU and input
+preparation for lead-lag/Treasury rolling and serial correlation. Parallel
+elapsed spans overlap. The older ranking below retains its original study
+basis and must not be combined with the new medians.
+
+The earlier [SQL-plan and configuration-reuse follow-up](sql_config_probe.md)
 keeps the runtime unchanged. Full rolling DELETE scans are expected for the
 current replacement scope; the benchmark SELECT already uses its primary-key
 index. Generic YAML reuse and larger local sort memory do not establish a

@@ -27,10 +27,7 @@ if TYPE_CHECKING:
     from typing import Self
 
 from fred_pipeline.audit import EtlRun, EtlSeriesRun
-from fred_pipeline.benchmark_as_of import (
-    benchmark_as_of_date,
-    select_benchmark_vintages,
-)
+from fred_pipeline.benchmark_as_of import benchmark_as_of_date
 from fred_pipeline.config import PipelineConfig
 from fred_pipeline.io.local_store import (
     _SCHEMA as _SQLITE_SCHEMA,
@@ -222,6 +219,7 @@ def _borrowed_from_local_warehouse(cls: type) -> type:
         "_build_equity_total_return_index",
         "_rebuild_ecb_fx_reference_rates",
         "_read_gold_silver_subset",
+        "_read_benchmark_as_of",
         "_gold_latest_inventory",
     ):
         setattr(cls, name, getattr(LocalWarehouse, name))
@@ -670,50 +668,6 @@ class PostgresWarehouse:
         for row in rows:
             row["is_missing"] = bool(row.get("is_missing"))
         return rows
-
-    def _read_benchmark_as_of(
-        self, *, series_ids: Sequence[str], as_of: _dt.date
-    ) -> list[dict[str, Any]]:
-        """Stream complete per-series histories through the existing as-of rules."""
-        ids = tuple(dict.fromkeys(series_ids))
-        if not ids:
-            return []
-        # Disjoint branches let PostgreSQL plan each requested history using
-        # its indexes. One globally ordered SELECT retains one statement
-        # snapshot and the reference's validation/ambiguity order.
-        history = (
-            "(SELECT source, series_id, observation_date, value, realtime_start, "
-            "is_missing, ingested_at FROM silver.fred_observation "
-            "WHERE source = 'fred' AND series_id = %s "
-            "ORDER BY series_id, observation_date, realtime_start)"
-        )
-        query = (
-            "SELECT * FROM ("
-            + " UNION ALL ".join(history for _ in ids)
-            + ") AS benchmark_history "
-            "ORDER BY series_id, observation_date, realtime_start"
-        )
-        if not self._defer_commits:
-            self._log_query(query)
-        with (
-            _gold_sql_span(query) as measurement,
-            self._pg_conn.cursor(name="gold_benchmark_as_of") as cur,
-        ):
-            cur.itersize = 8192
-            cur.execute(query, ids)
-            count = 0
-
-            def rows():
-                nonlocal count
-                for row in cur:
-                    count += 1
-                    row["is_missing"] = bool(row.get("is_missing"))
-                    yield row
-
-            selected = select_benchmark_vintages(rows(), as_of)
-            if measurement is not None:
-                measurement.count("rows", count)
-            return selected
 
     def query(
         self,

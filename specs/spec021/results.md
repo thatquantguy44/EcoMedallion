@@ -565,7 +565,7 @@ databases are removed. Next separate benchmark-read server, materialization
 and exact as-of-selection costs before another candidate. Existing full-suite,
 full/RSS acceptance and production-verification limits remain unchanged.
 
-### Bounded benchmark-vintage read candidate
+### Bounded benchmark-vintage read candidate: rejected
 
 The [read-phase study](benchmark_read_probe.md) measures a 57.245-ms median
 for query execution/transfer, 9.456 ms for driver adaptation, 2.467 ms for
@@ -575,13 +575,23 @@ with an 8,192-row cursor preserves every vintage and delegates validation to
 the existing selector. Three actual-method component pairs preserve all
 32,341 ordered rows and reduce median read time from 90.833 to 62.342 ms.
 
-The candidate passes 24 focused checks, including cursor cleanup, auditing,
+The candidate passed 24 focused checks, including cursor cleanup, auditing,
 malformed/cutoff/ambiguity behavior, rollback, retry and full-reference parity.
-The complete suite passes 2,319 tests with 40 optional skips and 263 deprecation
-warnings in 196.42 seconds. The candidate is **not yet accepted**: three fresh
-clean all-output comparisons against `c381233`, plus full/RSS budget checks,
-remain. The original 50% routine objective and production-scale acceptance are
-not established by the component gain.
+The candidate suite passed 2,319 tests with 40 optional skips and 263 deprecation
+warnings in 196.42 seconds. Three clean frozen `c381233`/`41a3fee` pairs then
+matched all 59 Gold tables in all five workloads (885 table comparisons), but
+historical revision median worsened **16.7%**, from 2.526 to 2.948 seconds,
+and append worsened 3.0%. Revision lost two pairs. Full median improved 4.5%
+and peak-RSS medians rose only 0.17%, within the 10% budgets; the 50% routine
+gate is false. Reject the candidate despite its component win.
+
+Runtime, configuration and tests are restored exactly to `c381233`; 15 restored
+focused checks pass and all owned databases are removed. The retained runtime's
+earlier 2,309-pass suite is carried forward. Fresh retained-baseline profiles
+put serial/core/parallel medians at 0.591/0.572/0.459 seconds. Next measure CPU
+and input preparation for lead-lag/Treasury rolling and serial correlation;
+parallel elapsed spans overlap and cannot be summed. Production-scale and
+hosted/Windows acceptance remain unverified.
 
 ## Earlier PR #117 regression and delivery verification
 
