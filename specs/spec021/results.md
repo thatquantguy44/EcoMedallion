@@ -565,6 +565,24 @@ databases are removed. Next separate benchmark-read server, materialization
 and exact as-of-selection costs before another candidate. Existing full-suite,
 full/RSS acceptance and production-verification limits remain unchanged.
 
+### Bounded benchmark-vintage read candidate
+
+The [read-phase study](benchmark_read_probe.md) measures a 57.245-ms median
+for query execution/transfer, 9.456 ms for driver adaptation, 2.467 ms for
+dictionary copying and 15.509 ms for as-of selection. Transport iteration alone
+does not establish a win. A single, globally ordered per-series UNION query
+with an 8,192-row cursor preserves every vintage and delegates validation to
+the existing selector. Three actual-method component pairs preserve all
+32,341 ordered rows and reduce median read time from 90.833 to 62.342 ms.
+
+The candidate passes 24 focused checks, including cursor cleanup, auditing,
+malformed/cutoff/ambiguity behavior, rollback, retry and full-reference parity.
+The complete suite passes 2,319 tests with 40 optional skips and 263 deprecation
+warnings in 196.42 seconds. The candidate is **not yet accepted**: three fresh
+clean all-output comparisons against `c381233`, plus full/RSS budget checks,
+remain. The original 50% routine objective and production-scale acceptance are
+not established by the component gain.
+
 ## Earlier PR #117 regression and delivery verification
 
 The local suite at that delivery passed: **2,286 passed, 1 skipped** in 209.16 seconds.

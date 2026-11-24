@@ -73,10 +73,15 @@ Remaining performance acceptance:
   a separate three-pair sort-memory probe removes spilling but gives mixed
   complete-read timings, so runtime settings remain unchanged. See the
   [follow-up](../specs/spec021/sql_config_probe.md).
-- [ ] Separate benchmark-vintage server, driver materialization and exact
-  as-of-selection costs before a streaming/bounded-read candidate. Preserve
-  validation, atomic recovery and full/RSS budgets; require three clean
-  all-output pairs for any retained runtime change.
+- [x] Separate benchmark-vintage read phases and test an exact bounded candidate.
+  The actual globally ordered per-series query with an 8,192-row cursor
+  preserves all 32,341 ordered rows and lowers component median 31.4% in three
+  pairs. Twenty-four focused checks and the 2,319-pass full suite pass; see the
+  [read study](../specs/spec021/benchmark_read_probe.md).
+- [ ] Freeze the bounded benchmark-read candidate and compare all 59 outputs
+  in five workloads across three clean pairs against `c381233`; retain or
+  reject using complete timing and the unchanged full/RSS budgets. Component
+  timings do not establish acceptance or the 50% routine objective.
 - [ ] Revisit the GitHub Actions account billing/spending-limit block and rerun
   hosted CI, including Windows native imports, when hosted verification resumes.
   No hosted job reached a test step.
