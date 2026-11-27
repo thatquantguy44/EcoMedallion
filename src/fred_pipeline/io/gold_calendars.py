@@ -36,8 +36,13 @@ def intact(warehouse, start, end):
     if (row["n"], row["d"], row["lo"], row["hi"]) != (days, days, *bounds):
         return False
     rows = warehouse.query(
-        "SELECT calendar_name, COUNT(*) AS n, COUNT(DISTINCT calendar_date) AS d, "
-        "MIN(calendar_date) AS lo, MAX(calendar_date) AS hi FROM gold_market_calendar GROUP BY calendar_name"
+        # Group dates once, allowing hash aggregation instead of sorting all
+        # market rows for COUNT(DISTINCT). COUNT(date) still excludes nulls.
+        "SELECT calendar_name, SUM(n) AS n, COUNT(calendar_date) AS d, "
+        "MIN(calendar_date) AS lo, MAX(calendar_date) AS hi FROM ("
+        "SELECT calendar_name, calendar_date, COUNT(*) AS n "
+        "FROM gold_market_calendar GROUP BY calendar_name, calendar_date"
+        ") calendar_dates GROUP BY calendar_name"
     )
     return set(r["calendar_name"] for r in rows) == set(
         terminal.MARKET_CALENDARS

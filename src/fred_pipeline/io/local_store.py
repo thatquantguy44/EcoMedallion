@@ -1224,26 +1224,25 @@ class LocalWarehouse:
 
     def _gold_latest_inventory(self) -> tuple[list[str], str | None, str | None, int]:
         """Return series IDs, usable date bounds, and the materialized row count."""
-        ids = [
-            row["series_id"]
-            for row in self.query(
-                "SELECT DISTINCT series_id FROM gold_fred_latest_observation "
-                "ORDER BY series_id"
-            )
-        ]
-        summary = self.query(
-            "SELECT "
+        # Grouped summaries return only one row per series and share the scan
+        # formerly repeated for DISTINCT IDs and global bounds/counts.
+        rows = self.query(
+            "SELECT series_id, "
             "MIN(CASE WHEN COALESCE(is_missing, 0) = 0 THEN observation_date END) "
             "AS min_date, "
             "MAX(CASE WHEN COALESCE(is_missing, 0) = 0 THEN observation_date END) "
             "AS max_date, COUNT(*) AS row_count "
-            "FROM gold_fred_latest_observation"
-        )[0]
+            "FROM gold_fred_latest_observation GROUP BY series_id ORDER BY series_id"
+        )
         return (
-            ids,
-            summary["min_date"],
-            summary["max_date"],
-            int(summary["row_count"]),
+            [row["series_id"] for row in rows],
+            min(
+                (r["min_date"] for r in rows if r["min_date"] is not None), default=None
+            ),
+            max(
+                (r["max_date"] for r in rows if r["max_date"] is not None), default=None
+            ),
+            sum(int(row["row_count"]) for row in rows),
         )
 
     @timed("gold.read_silver_subset", log_completion=False, count_result="rows")

@@ -7,18 +7,20 @@ Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Completed three bounded historical-revision attribution pairs with exclusive Gold phase totals and sanitized SQL operation spans, identifying terminal writes as the largest direct phase.
-Stopping point: Terminal writes take a 0.825-second median of the 3.283-second candidate revision root; no optimization beyond the diagnostic instrumentation has been made. Revision still misses its 50% target and production-volume performance remains unverified.
+Work performed: Completed benchmark-read attribution, a bounded query candidate, its full suite and three clean all-output pairs; rejected the candidate and restored the retained runtime, reaffirming historical Gold revision throughput as the highest priority.
+Stopping point: Candidate 41a3fee improves isolated reads 31.4% but worsens revision/append medians 16.7%/3.0%; all outputs and full/RSS budgets pass. Source, configuration and tests are restored exactly to c381233, with no runtime change retained.
 Highest priority: Improve historical Gold revision throughput
-Next pickup: Establish whether DGS10 historical revisions require every terminal rolling-table row, then remove only proven avoidable work and repeat clean uninstrumented all-output pairs.
-Verification: Three alternating diagnostic pairs match all 59 Gold tables in all five workloads on 452,573 Silver rows; candidate attribution is complete and run-owned databases are removed. Full suite: 2,268 passed, 59 skipped and 260 warnings in 186.73 seconds; lint, format and handoff structure pass.
+Next pickup: Measure actual CPU and input preparation for lead-lag/Treasury rolling and serial correlation; preserve current concurrency, exact arithmetic and recovery, do not sum overlapping elapsed spans, and require complete-workload gains plus all-output/full/RSS gates before retention.
+Verification: All 885 Gold table comparisons match across five workloads in three clean pairs. The rejected candidate passed 24 focused checks and 2,319 full-suite tests with 40 optional skips; full time improves 4.5% and RSS rises 0.17%. Fifteen restored checks pass, with the retained 2,309-pass suite carried forward. All owned databases are removed; the 50% routine gate is false and production/hosted checks remain unverified.
 
 ## Next up
 
 1. Improve historical Gold revision throughput
-   Characterize the dependency and write contract for the measured terminal
-   rolling-table path before changing it; rerun uninstrumented paired output
-   comparisons after any scoped change.
+   Follow the [completed read experiment](../specs/spec021/benchmark_read_probe.md):
+   keep the restored runtime and measure CPU/input preparation on the larger
+   lead-lag/Treasury rolling and serial-correlation budgets. Preserve current
+   concurrency, the verified COPY stream, deletion scope and settings. The
+   read candidate is rejected and the original 50% objective remains unverified.
 2. Verify representative production-volume latency and memory
    Use a target with sufficient source, clone, index, WAL and temporary capacity;
    bounded cohort results do not establish production-scale acceptance.
@@ -31,29 +33,127 @@ Verification: Three alternating diagnostic pairs match all 59 Gold tables in all
 <!-- handoff-context:start -->
 {
   "changed_paths": [
-    "docs/benchmarking.md",
     "docs/handoff.md",
-    "specs/spec021/README.md",
+    "specs/spec021/benchmark_read_probe.md",
     "specs/spec021/results.md",
-    "tasks/postgres_gold_throughput.md"
+    "specs/spec021/revision_profile_ranking.md",
+    "src/fred_pipeline/io/postgres_store.py",
+    "tasks/postgres_gold_throughput.md",
+    "tests/test_postgres_benchmark_read.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "d3b32a16ab4a9afb76b3c05e323e8996d240a0f8",
-  "project_digest": "b86da028c6e1524d4773e1b8558be8e8106327b953ec318c877f24918f7345d9",
+  "prior_head": "41a3fee4d50aa1d6dc5288259c1248930735e2e9",
+  "project_digest": "270c79389fc78ef7e6dd43fd3afa7b20c652721e43bc16a1805e3c7e66cb52d0",
   "recent_commits": [
-    "d3b32a16ab4a9afb76b3c05e323e8996d240a0f8 perf: add revision workload attribution",
-    "5990ec57c03225b474445923da8668a79672791d perf: reduce Gold refresh work and bound core memory (#117)",
-    "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)",
-    "c3d499f1d016355e649f9920929f96bb3915d91d chore: move worker environment and example to project root (#114)",
-    "76fad2984d4e87411714d2adc1248f4bff6611e0 Configure persistent Power BI destinations and dedicated read-only workers (#113)"
+    "41a3fee4d50aa1d6dc5288259c1248930735e2e9 perf: bound benchmark vintage reads within one ordered query",
+    "c3812331bf3bf53bc8995ab551e6843913ffa2e0 docs: record terminal SQL and configuration reuse probes",
+    "08bc08242c333fc085132c23135f954dac3ccf23 docs: record indexed COPY and sanitized SQL probe results",
+    "d5c80a82af7e2633f2eaa13bf4bf73ab96c380ad docs: rank retained historical Gold revision costs",
+    "a0f9e12788b274ce0be51edc6209b0f12cb3e025 docs: record verified Gold stream timing and memory evidence"
   ],
-  "reviewed_digest": "b559dfeb1033278cdbfb5e6ed274866c85663d97284b96fb13d4e9f05dce8c7d",
+  "reviewed_digest": "8858f9ac3fa55594e55e7ba21e73fa24a964b7d73bdc24db07784832d0a62024",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-11-24T16:40:23Z | bounded-benchmark-read-rejected
+
+Work performed: Completed benchmark-read attribution, a bounded query candidate, its full suite and three clean all-output pairs; rejected the candidate and restored the retained runtime, reaffirming historical Gold revision throughput as the highest priority.
+Stopping point: Candidate 41a3fee improves isolated reads 31.4% but worsens revision/append medians 16.7%/3.0%; all outputs and full/RSS budgets pass. Source, configuration and tests are restored exactly to c381233, with no runtime change retained.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Measure actual CPU and input preparation for lead-lag/Treasury rolling and serial correlation; preserve current concurrency, exact arithmetic and recovery, do not sum overlapping elapsed spans, and require complete-workload gains plus all-output/full/RSS gates before retention.
+Verification: All 885 Gold table comparisons match across five workloads in three clean pairs. The rejected candidate passed 24 focused checks and 2,319 full-suite tests with 40 optional skips; full time improves 4.5% and RSS rises 0.17%. Fifteen restored checks pass, with the retained 2,309-pass suite carried forward. All owned databases are removed; the 50% routine gate is false and production/hosted checks remain unverified.
+
+### Checkpoint 2026-11-24T16:12:40Z | bounded-benchmark-read-candidate
+
+Work performed: Separated benchmark-vintage read phases and implemented a measured exact per-series query with bounded cursor consumption; historical Gold revision throughput remains the highest priority.
+Stopping point: The candidate preserves complete read hashes and reduces read-component median 31.4%; focused and full tests pass. It is not yet accepted, pending three clean all-output workload pairs and full/RSS budgets.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Compare frozen baseline c381233 and this bounded-read candidate in three clean alternating pairs across all five workloads; require all 59 outputs and existing full/RSS budgets, then retain or reject honestly without inferring the 50% objective from component gains.
+Verification: Three actual-method read pairs match all 32,341 ordered rows, with medians 90.833 versus 62.342 ms. All 24 focused checks pass; full suite passes 2,319 tests with 40 optional skips and 263 deprecation warnings in 196.42 seconds. Owned databases are removed. Complete workload/full/RSS acceptance is pending; production/hosted verification remains unverified.
+
+### Checkpoint 2026-11-23T16:04:29Z | terminal-plans-config-reuse-diagnosis
+
+Work performed: Inspected actual terminal rolling DELETE and benchmark-vintage SELECT plans, measured configuration/dimension costs, and tested build-local YAML reuse and local sort memory; historical Gold revision throughput remains the highest priority.
+Stopping point: Full rolling DELETE scans and the existing Silver index explain the plans. Reject generic YAML reuse after a 5.7% worse revision median; eliminating the SELECT sort spill gives mixed complete-read pairs. Runtime code and settings remain unchanged.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Separate benchmark-vintage server, driver materialization and exact as-of-selection costs before a streaming or bounded-read candidate; keep the larger core/serial and parallel budgets visible, preserve validation and atomic recovery, and require three clean all-output pairs plus full/RSS budgets for any retained runtime change.
+Verification: Nine Gold trials match all 59 retained-reference table counts/hashes; six read trials preserve all 32,341 ordered rows. Complete 135-span profiles, 15 focused tests and prototype freshness/isolation checks pass. All benchmark/test databases are removed and source/configuration trees are unchanged. Earlier 2,309-pass suite and clean acceptance are carried forward; the 50% routine gate is false and production/hosted checks remain unverified.
+
+### Checkpoint 2026-11-23T13:50:37Z | indexed-core-copy-sql-diagnosis
+
+Work performed: Completed indexed core z-score row/CSV comparisons and sanitized SQL diagnosis across 18 cloned revision trials; retained historical Gold revision throughput as the highest priority.
+Stopping point: Normal row/CSV write medians are 0.219/0.242 seconds with mixed pairs and overlapping ranges, so runtime routing is unchanged. SQL tracing exposes terminal rolling deletes and benchmark-vintage reads; remaining gaps cluster around configuration and dimension construction.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Inspect terminal rolling DELETE and benchmark-vintage SELECT plans on owned clones, then measure configuration/dimension construction within the located intervals; preserve exact outputs, atomic recovery and the retained stream's full/RSS budgets, requiring three clean pairs for any runtime candidate.
+Verification: All 18 trials match 59 Gold table counts/hashes, with complete exclusive profiles and a 0.056-second median left in other source intervals. Ten attribution/gate tests pass; all benchmark databases are removed and source/configuration trees are unchanged. Earlier 2,309-pass suite and acceptance are carried forward, not rerun; the 50% routine gate remains false and production/hosted checks remain unverified.
+
+### Checkpoint 2026-11-23T13:24:18Z | retained-revision-cost-ranking
+
+Work performed: Re-ranked the retained candidate's six revision profiles with exclusive accounting, baseline comparisons and an actionable table-specific investigation order.
+Stopping point: Core refresh and other timed serial stages now lead the ranking; core rolling z-score writes regress in all three pairs, and 0.514 seconds remains unattributed without SQL tracing. No runtime code was changed.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Compare row versus CSV transport for indexed core rolling z-scores with matching revision/delete state, and use sanitized SQL attribution to close the wall-time gap before further optimization; preserve the retained stream and all existing budgets.
+Verification: Six complete 112-span profiles reproduce stored exclusive totals; all 885 prior table comparisons and the three-pair gate revalidate. Core/serial medians are 0.751/0.694 seconds; core rolling writes are 0.216 versus 0.172 seconds with equal rows. Ten attribution/gate tests pass. Earlier 2,309-pass suite is carried forward, not rerun; no database or provider work occurred, and production/50% acceptance remains unverified.
+
+### Checkpoint 2026-11-23T13:05:19Z | bounded-gold-stream-verified
+
+Work performed: Completed serialization/transfer attribution, bounded shared-COPY writes, exact symmetric OLS reuse and inventory/calendar scan improvements; rejected the first memory-regressing variant and retained the measured 8,192-row stream.
+Stopping point: The bounded slice is verified and retained, with faster routine medians and full/RSS budgets satisfied; the original 50% objective and production-volume acceptance remain unverified.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Profile remaining historical-revision costs before further changes and obtain a representative-capacity target to establish the original timing/memory objective; preserve readiness policy and stopped ECB schedules.
+Verification: Three clean 16f2f27/a3008e3 pairs match all 59 Gold tables in five workloads on 452,573 Silver rows. Median reductions are 7.7% unchanged, 8.9% append, 13.1% revision and 2.7% full; worker RSS rises 7.94%, within 10%. Complete suite: 2,309 passed, 40 optional skips, 261 deprecation warnings. Benchmark/test databases are removed; the 50% incremental routine gate is false and production-scale performance is unverified.
+
+### Checkpoint 2026-11-23T12:37:48Z | bounded-copy-stream-retune
+
+Work performed: Rejected the first combined bulk/statistics/scan trial for a 10.39% RSS regression and negligible revision gain, then reduced dictionary frames to 8,192 rows within a shared COPY stream.
+Stopping point: The revised stream passes exact-value, resource-bound, fallback and rollback checks; its complete suite and three fresh all-output Gold pairs remain before acceptance.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Finish the revised full suite and compare the frozen stream against 16f2f27 in three fresh clean pairs, retaining exact outputs and the existing 10% full/RSS budgets.
+Verification: Eleven focused PostgreSQL cases pass for the revised stream. The rejected b082800 trial matches all 59 Gold tables in all five workloads across three pairs, but revision improves only 0.9% and RSS rises 10.39%; its suite passed 2,308 tests with 40 optional skips. All trial databases are removed; revised complete-suite and timing acceptance remain pending.
+
+### Checkpoint 2026-11-23T10:15:31Z | measured-gold-validation-scans
+
+Work performed: Completed measured bulk-write and symmetric OLS changes with exact single-pass Latest inventory and grouped market-calendar validation.
+Stopping point: Focused checks and three alternating scan comparisons pass; the complete regression suite and three clean all-output Gold pairs remain before accepting the candidate.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Finish the full suite, compare the frozen candidate against 16f2f27 in three alternating uninstrumented all-output pairs, then keep or revert based on complete evidence.
+Verification: All 69 focused scan/calendar/core cases pass on SQLite and PostgreSQL, retaining duplicate/null/name checks and rollback. Three exact scan pairs have inventory medians 0.0497 versus 0.0344 seconds and calendar medians 0.1247 versus 0.0972 seconds; earlier write/statistics evidence is carried forward. Probe databases are removed; complete Gold timing and full-suite acceptance remain pending.
+
+### Checkpoint 2026-11-23T04:25:26Z | symmetric-ols-products
+
+Work performed: Added measured symmetric OLS product reuse after bounded scalar Gold CSV writes, preserving each sum's original floating-point order.
+Stopping point: Lead-lag component medians improve from 0.1157 to 0.0942 seconds with exact outputs; validation/inventory scan follow-ups and complete Gold acceptance remain pending.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Implement and verify only measured exact validation/inventory scan changes, then freeze the candidate and run the full suite and three clean all-output pairs.
+Verification: All 27 statistical tests pass, including exact RSS and a symmetric-product operation budget; three alternating real-history CPU pairs preserve every output bit. Earlier ten PostgreSQL checks and four COPY probes are carried forward; complete Gold timing and full-suite acceptance remain pending.
+
+### Checkpoint 2026-11-23T04:22:24Z | bounded-scalar-gold-copy
+
+Work performed: Separated serialization from PostgreSQL transfer in four bounded real-cohort probes and implemented bounded native CSV for seven scalar Gold outputs.
+Stopping point: The bulk-write candidate passes focused parity, fallback and rollback checks; statistical and scan follow-ups and clean three-pair all-output timings remain before acceptance.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Measure arithmetic-preserving statistical changes and exact validation/inventory scans, then freeze the candidate and run three clean all-output pairs.
+Verification: Four component probes preserve complete COPY hashes on the 49-ID/452,573-Silver-row cohort; ten focused PostgreSQL cases pass, including float bits, bounded owner-thread writes, fallback and rollback. Probe databases are removed; complete Gold timing and full-suite acceptance remain pending.
+
+### Checkpoint 2026-11-23T00:41:25Z | entity-scoped-rolling-rejected
+
+Work performed: Ran and rejected an exact entity-scoped DGS10 rolling-write candidate after clean all-output pairs; its implementation is reverted because historical revision regressed 20.1%.
+Stopping point: The branch retains benchmark evidence only; the candidate preserved all 59 Gold outputs but missed the routine gate, so historical revision throughput remains unresolved.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Select a different measured historical-revision bottleneck; do not revive entity-scoped rolling writes without a new hypothesis that can improve complete paired timings.
+Verification: Clean three-pair baseline `72eeb18` versus rejected `ffafd13` matches all 59 Gold data tables in five workloads on 452,573 Silver rows; revision medians are 4.146 versus 4.978 seconds. Candidate rollback/parity tests and the elevated full suite pass; owned databases are removed.
+
+### Checkpoint 2026-11-23T00:06:23Z | entity-scoped-rolling-replacement
+
+Work performed: Implemented exact entity-scoped rolling replacement for current-Latest revisions, so DGS10 rewrites its Treasury suffix and five dependent curve-spread suffixes rather than both complete rolling tables.
+Stopping point: Python/Polars rollback and 60-Gold-table forced-full parity pass; a clean uninstrumented real-cohort three-pair comparison remains before making a historical-revision timing claim.
+Highest priority: Improve historical Gold revision throughput
+Next pickup: Run clean uninstrumented all-output pairs against the entity-scoped rolling candidate, record parity/timing honestly, and only then assess the historical-revision target.
+Verification: New DGS10 revision regression covers scoped writes, injected-write rollback and all 60 Gold data-table forced-full parity in Python and Polars; the elevated full suite passes with 18 existing backfill warnings, while optional local PostgreSQL checks skip without a service.
 
 ### Checkpoint 2026-11-22T01:25:36Z | revision-attribution-results
 

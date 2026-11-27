@@ -13,7 +13,7 @@ import logging
 import os
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 from itertools import chain
 from types import TracebackType
 from typing import TYPE_CHECKING, Any
@@ -45,6 +45,22 @@ from fred_pipeline.timing import timed
 from fred_pipeline.warehouse import dq_rows
 
 _MEDALLION_SCHEMAS = ("meta", "audit", "bronze", "silver", "gold")
+
+# These builders emit scalar dictionaries. Keep other payloads and upserts on
+# their established adapter; small writes do not repay frame construction.
+_BULK_GOLD_TABLES = frozenset(
+    {
+        "gold_fred_macro_feature_daily",
+        "gold_fred_feature_transforms",
+        "gold_fred_series_zscore_rolling",
+        "gold_zscore_heatmap",
+        "gold_treasury_curve_rolling",
+        "gold_curve_spread_rolling",
+        "gold_credit_spread_rolling",
+    }
+)
+_COPY_BATCH_ROWS = 32768
+_SCALAR_COPY_BATCH_ROWS = 8192
 
 log = logging.getLogger("fred_pipeline")
 
@@ -473,7 +489,13 @@ class PostgresWarehouse:
                 raise
         else:
             try:
-                self._copy_rows(rel, cols, ([r.get(c) for c in cols] for r in rows))
+                bulk = (
+                    table in _BULK_GOLD_TABLES
+                    and len(rows) >= 1024
+                    and self._copy_scalar_rows(rel, cols, rows)
+                )
+                if not bulk:
+                    self._copy_rows(rel, cols, ([r.get(c) for c in cols] for r in rows))
             except Exception:
                 self._rollback_unless_deferred()
                 raise
@@ -531,23 +553,7 @@ class PostgresWarehouse:
         columnar = all(t in scalar or t.is_integer() for t in df.dtypes)
         try:
             if columnar:
-                # Keep Python row adaptation for unsupported/nested/temporal
-                # types. Float32 must widen before CSV to preserve the exact
-                # Python float value; booleans retain _encode's integer form.
-                casts = [
-                    pl.col(name).cast(pl.Int8 if typ == pl.Boolean else pl.Float64)
-                    for name, typ in df.schema.items()
-                    if typ in (pl.Boolean, pl.Float32)
-                ]
-                encoded = df.with_columns(casts) if casts else df
-                command = (
-                    f"COPY {rel} ({_pg_column_list(cols)}) FROM STDIN (FORMAT CSV)"
-                )
-                with self._pg_conn.cursor() as cur, cur.copy(command) as copy:
-                    # Bound CSV materialization and keep COPY writes on the
-                    # owning thread. Empty strings are quoted; nulls are not.
-                    for batch in encoded.iter_slices(n_rows=32768):
-                        copy.write(batch.write_csv(include_header=False))
+                self._copy_frame_csv(rel, df)
             else:
                 self._copy_rows(rel, cols, df.iter_rows())
         except Exception:
@@ -556,6 +562,64 @@ class PostgresWarehouse:
         if not self._defer_commits:
             self._pg_conn.commit()
         return df.height
+
+    def _copy_frame_csv(self, relation: str, frame: Any, *, writer=None) -> None:
+        import polars as pl
+
+        # Preserve the exact Python float value for Float32 and _encode's
+        # integer representation of booleans. CSV distinguishes null and "".
+        casts = [
+            pl.col(name).cast(pl.Int8 if typ == pl.Boolean else pl.Float64)
+            for name, typ in frame.schema.items()
+            if typ in (pl.Boolean, pl.Float32)
+        ]
+        encoded = frame.with_columns(casts) if casts else frame
+        with ExitStack() as stack:
+            if writer is None:
+                command = f"COPY {relation} ({_pg_column_list(frame.columns)}) FROM STDIN (FORMAT CSV)"
+                cur = stack.enter_context(self._pg_conn.cursor())
+                writer = stack.enter_context(cur.copy(command))
+            for batch in encoded.iter_slices(n_rows=_COPY_BATCH_ROWS):
+                writer.write(batch.write_csv(include_header=False))
+
+    def _copy_scalar_rows(self, relation, columns, rows):
+        try:
+            import polars as pl
+        except (ImportError, OSError):
+            return False
+        scalar = {pl.String, pl.Null, pl.Boolean, pl.Date, pl.Float32, pl.Float64}
+        with ExitStack() as stack:
+            writer = None
+            for first in range(0, len(rows), _SCALAR_COPY_BATCH_ROWS):
+                batch = rows[first : first + _SCALAR_COPY_BATCH_ROWS]
+                try:
+                    frame = pl.from_dicts(
+                        batch, schema=columns, infer_schema_length=None
+                    )
+                except (pl.exceptions.PolarsError, TypeError, ValueError):
+                    frame = None
+                if frame is not None and all(
+                    typ in scalar or typ.is_integer() for typ in frame.dtypes
+                ):
+                    # Stream bounded frames through one COPY, rather than
+                    # restarting the server's bulk-insert state per frame.
+                    if writer is None:
+                        command = f"COPY {relation} ({_pg_column_list(columns)}) FROM STDIN (FORMAT CSV)"
+                        cur = stack.enter_context(self._pg_conn.cursor())
+                        writer = stack.enter_context(cur.copy(command))
+                    self._copy_frame_csv(relation, frame, writer=writer)
+                else:
+                    # End CSV before switching adapters; all segments still
+                    # share the original enclosing transaction and rollback.
+                    stack.close()
+                    writer = None
+                    self._copy_rows(
+                        relation,
+                        columns,
+                        ([row.get(c) for c in columns] for row in batch),
+                    )
+                del frame
+        return True
 
     def _copy_rows(
         self,

@@ -323,10 +323,279 @@ Protected diagnostic reports, profiles and source exports remain ignored under
 the reproducible cohort, commits and measured summary without source data or
 credentials.
 
+## Rejected entity-scoped DGS10 rolling replacement
 
-## Final regression and delivery verification
+Candidate `ffafd13` replaced only DGS10's Treasury rolling suffix and dependent
+curve-spread suffixes after current-Latest selected the revised vintage. Its
+Python/Polars tests established injected-write rollback and forced-full parity.
+An initial 252-observation bound was rejected before benchmarking: the
+established full-history floating-point prefix sums can retain tiny observable
+z-score differences after a revised value has left the mathematical window, so
+exact parity requires the affected entity's suffix.
 
-The complete local suite passes: **2,286 passed, 1 skipped** in 209.16 seconds.
+The clean uninstrumented comparison used baseline `72eeb18` and candidate
+`ffafd13`, the same 49-ID/452,573-Silver-row snapshot, and three alternating
+pairs on 2026-11-23. All 59 Gold data-table counts and hashes match across all
+five workloads in all three pairs; all UUID-owned benchmark databases were
+removed. Despite reducing Treasury rolling writes from 200,749 to 112,950 rows,
+the populated dependent curve-spread rolling output remained 87,799 rows and
+the end-to-end historical-revision median regressed from 4.146 to 4.978 seconds
+(20.1%). Terminal-write median improved only from 0.813 to 0.745 seconds, which
+did not overcome run-to-run variation and other direct work. Unchanged also
+regressed 18.4%; append improved 31.0%; forced full regressed 6.9% and worker
+RSS 4.6%, both within their 10% budgets, but the combined 50% routine gate is
+false.
+
+The scoped implementation was reverted rather than retained as a net-negative
+change. The protected reports remain ignored under
+`data/benchmarks/spec021_entity_rolling/`; this checked-in account contains no
+source data or credentials. The next slice must target a different measured
+revision bottleneck.
+
+
+## Bounded scalar Gold COPY: serialization attribution
+
+A fresh read-only capture retains the established 49 IDs and 452,573 Silver
+rows. Four output slices from an owned full Gold build were serialized with
+the installed psycopg text formatter or native Polars CSV, including dictionary
+to frame construction in batches of at most 32,768 rows. Serialization writes
+to a temporary spool; transfer replays its bytes through COPY and commits.
+Transfer targets retain the column layout without the production indexes.
+These staged component measurements separate the two costs but do not model
+their streaming overlap or indexed Gold write cost. Three trials
+alternate row and CSV order and preserve every sorted COPY hash.
+
+| Output | Rows | Row serialization, s | CSV serialization, s | Row transfer + commit, s | CSV transfer + commit, s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Core rolling z-scores | 64,584 | 0.1267 | 0.0250 | 0.0790 | 0.0757 |
+| Core heatmap | 16,203 | 0.0566 | 0.0095 | 0.0358 | 0.0331 |
+| Treasury rolling | 200,742 | 0.4421 | 0.0841 | 0.1690 | 0.1581 |
+| Curve-spread rolling | 87,799 | 0.1476 | 0.0308 | 0.0655 | 0.0649 |
+
+The candidate routes sufficiently large writes to the four core feature and
+three terminal rolling tables through bounded scalar frames. It leaves small
+writes, upserts, unavailable Polars and unsupported payloads on the existing
+row adapter. COPY remains on the owning thread; all batches share the original
+transaction, so a later failure rolls back earlier batches. No output row is
+omitted or recomputed differently.
+
+Ten focused PostgreSQL cases pass, covering exact float bits, CSV quoting and
+nulls, bounded batches, owner-thread execution, unsupported/native-runtime
+fallbacks, injected failures/retry and core Gold revision rollback/parity.
+Protected probe and evidence: `data/benchmarks/spec021_bulk_writes/`.
+Probe-owned databases are removed. Statistical/scan follow-ups, the complete
+suite and three clean uninstrumented all-output pairs remain pending.
+
+### Statistical computation follow-up
+
+Three alternating CPU pairs read DGS2/DGS10 histories in a read-only repeatable
+snapshot and compare the complete lead-lag and structural-break outputs. The
+retained change computes only the upper triangle of the OLS normal-equation
+matrix and mirrors it. Products and row order within each sum remain unchanged;
+the solver, ridge fallback, residuals and full-history selection are untouched.
+The complete output hashes match in all pairs. Lead-lag medians are 0.1157
+versus 0.0942 seconds (18.6% lower); this is an isolated component result, not
+Gold wall time. Structural-break computation is unchanged. An exploratory
+symmetric-product variant in its two-column fit did not establish a win and
+was excluded from the final isolated comparison.
+
+All 27 statistical tests pass, including exact residual-sum-of-squares comparison
+for ordinary and singular matrices and an operation budget rejecting repeated
+symmetric products.
+Protected CPU evidence: `data/benchmarks/spec021_bulk_writes/stats_probe.json`.
+
+### Exact inventory and validation scan follow-up
+
+The initial bounded `EXPLAIN (ANALYZE, BUFFERS)` comparison favors grouped
+Latest inventory (44.7 ms versus 57.0 ms for the two original statements) and
+grouped market-calendar date counts (92.8 versus 118.4 ms). A grouped date-
+dimension alternative is slower (27.9 versus 23.3 ms) and is not retained.
+No index, server setting, schema or integrity threshold is changed.
+
+The inventory now returns one grouped summary per series and combines those
+small summaries into the original IDs, global usable bounds and complete row
+count. Empty/all-missing series, duplicate rows and null missing flags retain
+their previous semantics. Market-calendar validation groups date multiplicity
+before counting distinct non-null dates; missing/duplicate/null dates and
+unexpected/null calendar names still invalidate reuse.
+
+Three alternating complete-call comparisons in an owned bounded database have
+exact results. Inventory medians are 0.0497 versus 0.0344 seconds; calendar
+validation medians are 0.1247 versus 0.0972 seconds. The hash plan still spills
+to temporary storage (7,272 KiB in the recorded plan) and increases temporary
+block writes, so this is not a server-memory or temporary-I/O reduction claim.
+All 69 focused inventory/calendar/core tests pass on SQLite and PostgreSQL,
+including damage recovery, rule changes and transaction failure/retry.
+Protected plans and complete-call pairs are under
+`data/benchmarks/spec021_bulk_writes/{probe,scan_probe}.json`; owned probe
+databases are removed. Complete-suite and three-pair Gold acceptance remain
+pending for the combined frozen candidate.
+
+### First combined bulk/statistics/scan candidate rejected
+
+The clean comparison uses baseline `16f2f27` and candidate `b082800` with three
+alternating pairs, the established 49-ID/452,573-Silver-row capture and fixed
+benchmark date 2026-11-19. All 59 Gold data-table counts/hashes match in all
+five workloads in every pair. No SQL-attribution diagnostic flag is enabled.
+
+| Workload | Baseline median, s | Candidate median, s | Reduction |
+| --- | ---: | ---: | ---: |
+| Unchanged | 2.642 | 2.372 | 10.2% |
+| Append | 2.359 | 2.283 | 3.2% |
+| Historical revision | 3.239 | 3.210 | 0.9% |
+| Forced full | 84.084 | 88.390 | -5.1% |
+
+Revision ranges overlap widely (baseline 3.012–3.525, candidate 3.031–4.283
+seconds), so the 0.9% median is not an established improvement. Worker peak
+RSS medians regress 10.39%, exceeding the unchanged 10% budget. Bootstrap also
+regresses from 74.679 to 86.934 seconds. The combined candidate is rejected.
+Its complete elevated suite passed 2,308 tests, with 40 optional Java/MSAL
+skips and 261 existing deprecation warnings. All owned databases are removed.
+Protected full evidence: `data/benchmarks/spec021_bulk_writes/comparison/`.
+
+The revised candidate keeps the measured arithmetic and scan changes fixed
+while limiting dictionary frames to 8,192 rows and streaming consecutive native
+frames through a shared COPY session. Unsupported batches close that session
+before using the original adapter; all segments share the enclosing transaction.
+Existing native DataFrame CSV chunks remain bounded at 32,768 rows. Eleven
+focused PostgreSQL checks pass, including the smaller resource bound, one COPY
+for supported frames, midstream fallback, exact values and complete rollback.
+A revised full suite and three fresh clean comparisons remain pending. The
+initial serialization probe used psycopg 3.3.5 and Polars 1.42.1; its staged
+32,768-row timings are diagnostic evidence, not the revised stream's acceptance.
+
+### Retained shared-COPY stream: three fresh clean pairs
+
+Baseline `16f2f2781630e616ff5f87151f3a622caf20898e` and candidate
+`a3008e36a931ab3eb765a87ac3afdd79fbfb5fce` use three fresh alternating
+pairs, 49 IDs, 452,573 Silver rows and benchmark date 2026-11-19. All 59 Gold
+data tables match complete row counts and sorted SHA-256 hashes in every
+workload: 15 workload comparisons and 885 table comparisons. Profile samples
+are complete and no additional diagnostic flag is enabled. This compares the
+incremental slice against an already optimized baseline.
+
+| Workload | Baseline median, s | Stream median, s | Reduction |
+| --- | ---: | ---: | ---: |
+| Bootstrap/upgrade | 80.887 | 81.067 | -0.2% |
+| Unchanged | 2.332 | 2.153 | 7.7% |
+| Append | 2.304 | 2.098 | 8.9% |
+| Historical revision | 3.400 | 2.954 | 13.1% |
+| Forced full | 85.124 | 82.827 | 2.7% |
+
+Each paired historical-revision run is faster. Revision ranges are
+3.122–3.434 seconds for baseline and 2.857–3.313 seconds for candidate; these
+three-trial cohort results are not a production-volume latency guarantee.
+Median worker peak RSS is 410.953 versus 443.578 MiB, a **7.94% increase**
+within the existing 10% budget. This gate compares medians of worker peaks;
+observed peak ranges are 385.297–455.453 versus 432.141–479.625 MiB. The
+full-build budget also passes. Dictionary
+construction is bounded to 8,192 rows and normal scalar writes use a shared
+COPY session; native DataFrame chunks retain their 32,768-row bound.
+
+Retain this stream with the measured OLS and scan changes. The harness's 50%
+incremental routine gate remains **false**; neither this comparison nor a
+cross-study calculation establishes the original pre-Spec021 or production-
+volume target. The earlier 32,768-row/per-frame-COPY candidate remains rejected.
+
+The final elevated suite passes **2,309 tests**, with **40 optional skips**
+(Java-dependent Spark and unavailable MSAL) and 261 deprecation warnings in
+209.90 seconds. Changed Python files pass Ruff lint/formatting. Owned benchmark
+and integration-test database counts are both verified zero. Source capture is
+read-only; no provider request, live schema migration, schedule edit or Dagster
+worker restart was performed. Hosted/Windows verification remains deferred.
+Protected complete evidence:
+`data/benchmarks/spec021_bulk_writes/comparison_stream/`; the complete-suite
+log and the earlier rejected comparison remain alongside it. This acceptance
+does not weaken dataset readiness thresholds or establish production capacity.
+
+### Remaining revision cost ranking
+
+A read-only re-analysis of the retained acceptance profiles moves core refresh
+(0.751-second median) and other timed serial stages (0.694 seconds) ahead of
+direct-root Gold writes (0.380 seconds). Core rolling z-score writes are now
+the largest concrete write at 0.216 seconds versus 0.172 seconds in baseline;
+they are slower in all three pairs with the same emitted rows. The next
+discriminating probe is indexed, table-specific row-versus-CSV transport.
+An additional 0.514 seconds remains unattributed with SQL tracing disabled.
+See the [complete ranking and measurement limits](revision_profile_ranking.md).
+No new benchmark or runtime change was made for this re-analysis.
+
+### Indexed core z-score and sanitized SQL probe
+
+The [indexed-table diagnostic](indexed_core_zscore_probe.md) uses 18 fresh
+clones of one matching pending-revision seed: three normal row/CSV pairs,
+three staged serialization/transfer pairs, three SQL-only traces and three
+traces with targeted computation coverage. All 59 Gold table counts/hashes
+match in every trial; owned databases are removed and runtime code is unchanged.
+
+Normal target-write medians are 0.219 seconds for row COPY and 0.242 seconds
+for CSV, but CSV is slower in only two pairs and the ranges overlap. Staged
+serialization medians are 0.178/0.031 seconds, while indexed transfer takes
+0.201/0.221 seconds. These component probes do not establish an end-to-end
+winner, so the retained CSV route remains in place.
+
+SQL-only direct-root read/delete medians are 0.253/0.294 seconds, with a
+0.211-second residual. Additional coverage finds NS factors and dependency
+keys small; saved offsets locate most remaining time around configuration,
+dimension construction and benchmark-vintage selection, leaving a 0.056-second
+median in other intervals. Prioritize query plans for terminal rolling deletes
+and the benchmark-vintage read, then measure configuration/dimension reuse.
+Ten gate/attribution tests pass. Earlier full-suite and acceptance results are
+carried forward; traced/staged timings do not replace them or establish the
+50% routine target, full/RSS budgets or production-scale acceptance.
+
+### Terminal plans and configuration reuse
+
+The [follow-up SQL/configuration probe](sql_config_probe.md) confirms complete
+sequential DELETE scans of 200,749 Treasury and 87,799 curve-spread rolling
+rows, with server medians of 79.084 and 46.052 ms. The benchmark read uses the
+existing primary-key index, then spills its sort; it is not evidence for a
+new index. Three plan trials and three alternating configuration pairs preserve
+all 59 Gold outputs against the retained reference, with complete profiles.
+
+Build-local content reuse hits only the second catalog load among 22 named
+YAML calls. YAML medians fall from 0.120 to 0.083 seconds, but revision-root
+medians worsen from 3.537 to 3.739 seconds and reuse loses two pairs. Reject
+the cache. A separate three-pair read probe eliminates the sort spill with
+16-MB local memory, but complete-read ranges overlap and one pair regresses;
+retain the existing setting. No runtime change is retained from either probe.
+
+Fifteen focused tests and prototype freshness/isolation checks pass; all owned
+databases are removed. Next separate benchmark-read server, materialization
+and exact as-of-selection costs before another candidate. Existing full-suite,
+full/RSS acceptance and production-verification limits remain unchanged.
+
+### Bounded benchmark-vintage read candidate: rejected
+
+The [read-phase study](benchmark_read_probe.md) measures a 57.245-ms median
+for query execution/transfer, 9.456 ms for driver adaptation, 2.467 ms for
+dictionary copying and 15.509 ms for as-of selection. Transport iteration alone
+does not establish a win. A single, globally ordered per-series UNION query
+with an 8,192-row cursor preserves every vintage and delegates validation to
+the existing selector. Three actual-method component pairs preserve all
+32,341 ordered rows and reduce median read time from 90.833 to 62.342 ms.
+
+The candidate passed 24 focused checks, including cursor cleanup, auditing,
+malformed/cutoff/ambiguity behavior, rollback, retry and full-reference parity.
+The candidate suite passed 2,319 tests with 40 optional skips and 263 deprecation
+warnings in 196.42 seconds. Three clean frozen `c381233`/`41a3fee` pairs then
+matched all 59 Gold tables in all five workloads (885 table comparisons), but
+historical revision median worsened **16.7%**, from 2.526 to 2.948 seconds,
+and append worsened 3.0%. Revision lost two pairs. Full median improved 4.5%
+and peak-RSS medians rose only 0.17%, within the 10% budgets; the 50% routine
+gate is false. Reject the candidate despite its component win.
+
+Runtime, configuration and tests are restored exactly to `c381233`; 15 restored
+focused checks pass and all owned databases are removed. The retained runtime's
+earlier 2,309-pass suite is carried forward. Fresh retained-baseline profiles
+put serial/core/parallel medians at 0.591/0.572/0.459 seconds. Next measure CPU
+and input preparation for lead-lag/Treasury rolling and serial correlation;
+parallel elapsed spans overlap and cannot be summed. Production-scale and
+hosted/Windows acceptance remain unverified.
+
+## Earlier PR #117 regression and delivery verification
+
+The local suite at that delivery passed: **2,286 passed, 1 skipped** in 209.16 seconds.
 The sole skip is optional PySpark, which is unavailable locally. Eighteen
 pre-existing `datetime.utcnow` deprecation warnings remain in backfill tests.
 The suite explicitly supplies a UUID-owned disposable PostgreSQL target for
