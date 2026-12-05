@@ -1,0 +1,16 @@
+# Percent values retain their source quoting convention (spec022).
+version: 1
+series:
+  SOFR: act_360
+  OBFR: act_360
+  SOFR30DAYAVG: act_360
+  SOFR90DAYAVG: act_360
+  SOFR180DAYAVG: act_360
+  BAMLC0A0CM: spread_pct
+  BAMLC0A3CA: spread_pct
+  BAMLC0A4CBBB: spread_pct
+  BAMLH0A0HYM2: spread_pct
+  T10Y2Y: spread_pct
+  T10Y3M: spread_pct
+  DCPF3M: discount_pct
+  DTB3: discount_pct

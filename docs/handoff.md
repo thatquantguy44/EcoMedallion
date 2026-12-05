@@ -1,63 +1,83 @@
 # Canonical Project Handoff
 
-This is the authoritative project pickup. Local handoffs and task plans defer
-to the ordering here; specifications retain authority for requirements and
-contracts. Historical evidence below is carried forward, not newly verified.
-Workflow: [checkpoint guide](development/handoff_checkpoints.md).
+This is the authoritative project pickup. Local handoffs defer to its ordering;
+specifications retain authority over contracts. Historical evidence is preserved
+below. Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Completed benchmark-read attribution, a bounded query candidate, its full suite and three clean all-output pairs; rejected the candidate and restored the retained runtime, reaffirming historical Gold revision throughput as the highest priority.
-Stopping point: Candidate 41a3fee improves isolated reads 31.4% but worsens revision/append medians 16.7%/3.0%; all outputs and full/RSS budgets pass. Source, configuration and tests are restored exactly to c381233, with no runtime change retained.
-Highest priority: Improve historical Gold revision throughput
-Next pickup: Measure actual CPU and input preparation for lead-lag/Treasury rolling and serial correlation; preserve current concurrency, exact arithmetic and recovery, do not sum overlapping elapsed spans, and require complete-workload gains plus all-output/full/RSS gates before retention.
-Verification: All 885 Gold table comparisons match across five workloads in three clean pairs. The rejected candidate passed 24 focused checks and 2,319 full-suite tests with 40 optional skips; full time improves 4.5% and RSS rises 0.17%. Fifteen restored checks pass, with the retained 2,309-pass suite carried forward. All owned databases are removed; the 50% routine gate is false and production/hosted checks remain unverified.
+Work performed: Prepared the user-authorized feature delivery of spec022: complete thirteen-series economic feed, missing average manifests, actual UTC build metadata, guarded source revisions, audited publication, safe errors and rollback evidence. Reviewed the staged tree and synchronized the checkpoint before commit and push.
+Stopping point: This checkpoint delivers the verified source slice on fix/ibal-economic-feed. The thirteen-series refresh succeeded, but current pricing admission still follows the existing one-day UTC rule. The consumer's New York business-day proposal remains a draft for user/source-owner review; no policy or production pricing activation is included.
+Highest priority: Review the New York business-day freshness contract
+Next pickup: Review consumer 0055's calendars, value dates, proposed ingestion deadlines and absolute-age guard before authorizing implementation. Keep actual observation/availability/build dates and generation fences; manual refresh and rollback are documented in docs/development/economic_solve_feed.md.
+Verification: Prior implementation evidence is unchanged: 2,321 full-suite tests passed with 21 optional skips and 18 existing warnings; 35 subsequent focused feed/client tests passed and the separately enabled live rollback test passed. Thirteen real quotes, source metadata and cohort hash reconciled in the consumer. Remote refs were fetched; staged whitespace and checkpoint validation passed before this delivery checkpoint update. Commit/push hooks and remote-head equality will verify publication. Hosted CI, production pricing and new-policy activation remain unverified or unapproved.
 
 ## Next up
 
-1. Improve historical Gold revision throughput
-   Follow the [completed read experiment](../specs/spec021/benchmark_read_probe.md):
-   keep the restored runtime and measure CPU/input preparation on the larger
-   lead-lag/Treasury rolling and serial-correlation budgets. Preserve current
-   concurrency, the verified COPY stream, deletion scope and settings. The
-   read candidate is rejected and the original 50% objective remains unverified.
-2. Verify representative production-volume latency and memory
-   Use a target with sufficient source, clone, index, WAL and temporary capacity;
-   bounded cohort results do not establish production-scale acceptance.
-3. Resolve backend dataset readiness failures and deferred hosted verification
-   Preserve readiness thresholds and stopped ECB schedules; rerun hosted CI,
-   including Windows native imports, only when account capacity is restored.
+1. Review the New York business-day freshness contract
+   Owner: user, consumer contributor and source owner. Approve source calendars,
+   value-date conventions, ingestion deadlines and absolute-age limits before any
+   opt-in policy implementation or activation; retain the existing UTC guard meanwhile.
+2. Improve historical Gold revision throughput
+   Preserve the retained runtime and existing performance gates; resume the prior
+   benchmark pickup after this user-directed feed slice.
+3. Verify representative production-volume latency and memory
+   Retain existing source, clone, index, WAL and temporary-capacity requirements.
+4. Resolve backend readiness and deferred hosted verification
+   Preserve dataset readiness thresholds and stopped ECB schedules.
 
 ## Generated context
 
 <!-- handoff-context:start -->
 {
   "changed_paths": [
+    "README.md",
+    "config/economic_solve_series.yml",
+    "docs/development/economic_solve_feed.md",
     "docs/handoff.md",
-    "specs/spec021/benchmark_read_probe.md",
-    "specs/spec021/results.md",
-    "specs/spec021/revision_profile_ranking.md",
-    "src/fred_pipeline/io/postgres_store.py",
-    "tasks/postgres_gold_throughput.md",
-    "tests/test_postgres_benchmark_read.py"
+    "manifests/fed_funding.yml",
+    "specs/spec022/README.md",
+    "specs/spec022/evidence/live_refresh.json",
+    "specs/spec022/verification.md",
+    "src/fred_pipeline/economic_feed.py",
+    "src/fred_pipeline/economic_feed_client.py",
+    "src/fred_pipeline/pipeline.py",
+    "tests/test_economic_feed.py",
+    "tests/test_economic_feed_client.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "41a3fee4d50aa1d6dc5288259c1248930735e2e9",
-  "project_digest": "270c79389fc78ef7e6dd43fd3afa7b20c652721e43bc16a1805e3c7e66cb52d0",
+  "prior_head": "54780ce36c98082713741a462354bf9f29052db1",
+  "project_digest": "6cd7cf62e50c249d52d67e8e92392900aae0cc983528e10eaebbbf284173e5c3",
   "recent_commits": [
-    "41a3fee4d50aa1d6dc5288259c1248930735e2e9 perf: bound benchmark vintage reads within one ordered query",
-    "c3812331bf3bf53bc8995ab551e6843913ffa2e0 docs: record terminal SQL and configuration reuse probes",
-    "08bc08242c333fc085132c23135f954dac3ccf23 docs: record indexed COPY and sanitized SQL probe results",
-    "d5c80a82af7e2633f2eaa13bf4bf73ab96c380ad docs: rank retained historical Gold revision costs",
-    "a0f9e12788b274ce0be51edc6209b0f12cb3e025 docs: record verified Gold stream timing and memory evidence"
+    "54780ce36c98082713741a462354bf9f29052db1 perf: record rejected rolling candidate (#119)",
+    "72eeb181dda46acef737d6b0fdd0edc4e1b8d083 perf: profile historical Gold revision throughput (#118)",
+    "5990ec57c03225b474445923da8668a79672791d perf: reduce Gold refresh work and bound core memory (#117)",
+    "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)",
+    "c3d499f1d016355e649f9920929f96bb3915d91d chore: move worker environment and example to project root (#114)"
   ],
-  "reviewed_digest": "8858f9ac3fa55594e55e7ba21e73fa24a964b7d73bdc24db07784832d0a62024",
+  "reviewed_digest": "fde7f7f1cdcc3c8ff420e6720a66742fd84d671256b71c977ca83c0e472ff8ab",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-12-05T04:03:33Z | economic-feed-feature-delivery
+
+Work performed: Prepared the user-authorized feature delivery of spec022: complete thirteen-series economic feed, missing average manifests, actual UTC build metadata, guarded source revisions, audited publication, safe errors and rollback evidence. Reviewed the staged tree and synchronized the checkpoint before commit and push.
+Stopping point: This checkpoint delivers the verified source slice on fix/ibal-economic-feed. The thirteen-series refresh succeeded, but current pricing admission still follows the existing one-day UTC rule. The consumer's New York business-day proposal remains a draft for user/source-owner review; no policy or production pricing activation is included.
+Highest priority: Review the New York business-day freshness contract
+Next pickup: Review consumer 0055's calendars, value dates, proposed ingestion deadlines and absolute-age guard before authorizing implementation. Keep actual observation/availability/build dates and generation fences; manual refresh and rollback are documented in docs/development/economic_solve_feed.md.
+Verification: Prior implementation evidence is unchanged: 2,321 full-suite tests passed with 21 optional skips and 18 existing warnings; 35 subsequent focused feed/client tests passed and the separately enabled live rollback test passed. Thirteen real quotes, source metadata and cohort hash reconciled in the consumer. Remote refs were fetched; staged whitespace and checkpoint validation passed before this delivery checkpoint update. Commit/push hooks and remote-head equality will verify publication. Hosted CI, production pricing and new-policy activation remain unverified or unapproved.
+
+### Checkpoint 2026-12-05T03:49:50Z | economic-solve-feed-refresh
+
+Work performed: Implemented spec022's separate thirteen-series economic solve feed, added missing 90/180-day SOFR average manifests, executed the audited real FRED refresh and atomically published typed quotes. Fixed reviewed revision, point-in-time, generation ordering, audit and credential-error boundaries; consumer reader fixes and source reconciliation are in InventoryBallast 0054.
+Stopping point: Local changes remain uncommitted on fix/ibal-economic-feed in the isolated persistent worktree. All thirteen series are present with December 3 observations, December 4 selection cutoff and actual December 5 UTC build. The consumer's current one-day UTC rule correctly refuses the cohort after UTC midnight; the user requested a separate New York business-day design for review, not activation.
+Highest priority: Review the New York business-day freshness contract
+Next pickup: Review the consumer's 0055 proposal, source-specific calendars/value dates, ingestion deadlines and absolute-age guard before changing policy. Keep the source feed's actual dates, aware availability, audited complete publication and generation fences; use docs/development/economic_solve_feed.md for manual refresh.
+Verification: Full upstream suite passed 2,321 tests with 21 optional skips and 18 existing warnings; subsequent narrow safety defenses passed 35 focused feed/client tests. A separately enabled live PostgreSQL failure-after-delete rollback test passed. All thirteen raw quotes, bases, availability and source hash reconciled in the consumer. Manifest validation, targeted Ruff and compilation passed. Review findings were corrected; the last small implicit-current consumer guard received focused regression rather than another exhaustive audit. Current UTC pricing admission, real-book margins, policy promotion and hosted/production deployment remain unverified or unapproved. Final staged checkpoint validation, targeted lint/compilation and whitespace checks passed.
 
 ### Checkpoint 2026-11-24T16:40:23Z | bounded-benchmark-read-rejected
 
