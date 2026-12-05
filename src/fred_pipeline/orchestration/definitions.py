@@ -35,6 +35,7 @@ from fred_pipeline.orchestration.config import (
 )
 
 from fred_pipeline.orchestration.powerbi_automation import build_sensors
+from fred_pipeline.orchestration.macro_automation import build_macro_sensors, MARKER
 from fred_pipeline.powerbi_reports import REPORTS, job_name
 
 
@@ -225,7 +226,48 @@ ecb_schedules = [
     for hour, minute in ((17, 45), (18, 25), (21, 20))
 ]
 
-powerbi_sensors = build_sensors(JOBS)
-defs = Definitions(
-    jobs=list(JOBS.values()), schedules=ecb_schedules, sensors=powerbi_sensors
-)
+
+# Defaults are stopped and reference the development PostgreSQL warehouse.
+# A deployment can import build_definitions and select its own non-secret settings.
+def build_definitions(
+    *,
+    cron="0 7 * * *",
+    timezone="America/New_York",
+    environment="dev",
+    backend="postgres",
+    series=None,
+):
+    from fred_pipeline.orchestration.macro_automation import FUNDING_SERIES
+
+    chosen_series = list(FUNDING_SERIES if series is None else series)
+    schedule = ScheduleDefinition(
+        name="macro_daily",
+        job=macro_pipeline_job,
+        cron_schedule=cron,
+        execution_timezone=timezone,
+        run_config={
+            "environment": environment,
+            "backend": backend,
+            "full": False,
+            "skip_not_due": True,
+            "build_gold": True,
+            "refresh_fomc_calendar": True,
+            "dry_run": False,
+        },
+        default_status=DefaultScheduleStatus.STOPPED,
+        tags={MARKER: "true"},
+    )
+    return Definitions(
+        jobs=list(JOBS.values()),
+        schedules=[*ecb_schedules, schedule],
+        sensors=[
+            *build_sensors(JOBS),
+            *build_macro_sensors(
+                JOBS, environment=environment, backend=backend, series=chosen_series
+            ),
+        ],
+    )
+
+
+defs = build_definitions()
+macro_daily_schedule = next(s for s in defs.schedules if s.name == "macro_daily")

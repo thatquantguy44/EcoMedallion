@@ -6,62 +6,153 @@ below. Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Prepared the user-authorized feature delivery of spec022: complete thirteen-series economic feed, missing average manifests, actual UTC build metadata, guarded source revisions, audited publication, safe errors and rollback evidence. Reviewed the staged tree and synchronized the checkpoint before commit and push.
-Stopping point: This checkpoint delivers the verified source slice on fix/ibal-economic-feed. The thirteen-series refresh succeeded, but current pricing admission still follows the existing one-day UTC rule. The consumer's New York business-day proposal remains a draft for user/source-owner review; no policy or production pricing activation is included.
-Highest priority: Review the New York business-day freshness contract
-Next pickup: Review consumer 0055's calendars, value dates, proposed ingestion deadlines and absolute-age guard before authorizing implementation. Keep actual observation/availability/build dates and generation fences; manual refresh and rollback are documented in docs/development/economic_solve_feed.md.
-Verification: Prior implementation evidence is unchanged: 2,321 full-suite tests passed with 21 optional skips and 18 existing warnings; 35 subsequent focused feed/client tests passed and the separately enabled live rollback test passed. Thirteen real quotes, source metadata and cohort hash reconciled in the consumer. Remote refs were fetched; staged whitespace and checkpoint validation passed before this delivery checkpoint update. Commit/push hooks and remote-head equality will verify publication. Hosted CI, production pricing and new-policy activation remain unverified or unapproved.
+Work performed: Reviewed and packaged all fourteen funding recovery, stopped macro scheduling, macOS service/monitoring, test and documentation changes for the requested commit and push; applied the pinned formatting/lint fixes and retained recurring macro freshness operations as the highest priority.
+Stopping point: The branch contains verified recovery documentation, a stopped configurable 07:00 New York macro schedule with reconciliation/health follow-ups, and opt-in macOS supervision and run-ledger monitoring. The latest operator checkpoint records installed agents unloaded/disabled after Documents access was denied; unattended activation and restart qualification remain pending.
+Highest priority: Establish recurring macro freshness operations
+Next pickup: Resolve macOS background access for the installed disabled agents, prove supervised execution/restart, writer exclusion and missed-run checks, then activate the agreed macro cadence only after qualification. Preserve stopped ECB schedules, paused Power BI sensors and the current pricing policy.
+Verification: The permitted full suite passed 2,333 tests with 21 optional skips and 18 existing backfill deprecation warnings in 275.65 seconds; the separate monitor test also passed. Pinned Ruff, shell syntax, credential-literal, document-link and staleness checks passed. The initial sandbox run had eleven localhost socket failures/errors, resolved by the permitted rerun. Earlier live funding recovery evidence is carried forward; hosted CI and supervised runtime activation remain unverified.
 
 ## Next up
 
-1. Review the New York business-day freshness contract
-   Owner: user, consumer contributor and source owner. Approve source calendars,
-   value-date conventions, ingestion deadlines and absolute-age limits before any
-   opt-in policy implementation or activation; retain the existing UTC guard meanwhile.
-2. Improve historical Gold revision throughput
-   Preserve the retained runtime and existing performance gates; resume the prior
-   benchmark pickup after this user-directed feed slice.
-3. Verify representative production-volume latency and memory
-   Retain existing source, clone, index, WAL and temporary-capacity requirements.
-4. Resolve backend readiness and deferred hosted verification
-   Preserve dataset readiness thresholds and stopped ECB schedules.
+1. Establish recurring macro freshness operations
+   Resolve background access for the installed disabled macOS agents. Prove
+   supervised execution/restart, serialized writers, reconciliation/health
+   follow-ups and missed-run response before activation. Preserve stopped ECB
+   schedules, paused Power BI sensors and the current pricing policy. See the
+   [funding recovery](handoffs/funding_freshness_2026-12-04.md) and
+   [Dagster runbook](deployment/dagster_runbook.md).
+2. Review the New York business-day freshness contract
+   Preserve the newly merged feed's actual source/capture/build dates and
+   generation fences. Review consumer 0055's calendars, value dates,
+   ingestion deadlines and absolute-age limits before policy implementation
+   or activation; retain the current UTC guard meanwhile. See the
+   [economic feed operating notes](development/economic_solve_feed.md).
+3. Improve historical Gold revision throughput
+   Resume the [completed read experiment](../specs/spec021/benchmark_read_probe.md)
+   after the user-directed operational work, preserving exact arithmetic,
+   concurrency, recovery and complete-workload/full/RSS gates.
+4. Verify representative production-volume latency and memory
+   Retain sufficient source, clone, index, WAL and temporary capacity;
+   bounded cohort results do not establish production-scale acceptance.
+5. Resolve backend readiness and deferred hosted verification
+   Preserve readiness thresholds and stopped ECB schedules; rerun hosted CI,
+   including Windows native imports, when account capacity is restored.
 
 ## Generated context
 
 <!-- handoff-context:start -->
 {
   "changed_paths": [
-    "README.md",
-    "config/economic_solve_series.yml",
-    "docs/development/economic_solve_feed.md",
+    "docs/deployment/dagster_runbook.md",
     "docs/handoff.md",
-    "manifests/fed_funding.yml",
-    "specs/spec022/README.md",
-    "specs/spec022/evidence/live_refresh.json",
-    "specs/spec022/verification.md",
-    "src/fred_pipeline/economic_feed.py",
-    "src/fred_pipeline/economic_feed_client.py",
-    "src/fred_pipeline/pipeline.py",
-    "tests/test_economic_feed.py",
-    "tests/test_economic_feed_client.py"
+    "docs/handoffs/funding_freshness_2026-12-04.md",
+    "resources/dagster/examples/custom_macro_definitions.py",
+    "resources/dagster/macos/check_macro_run.py",
+    "resources/dagster/macos/dagster-service.sh",
+    "resources/dagster/macos/generate_launch_agents.py",
+    "src/fred_pipeline/orchestration/definitions.py",
+    "src/fred_pipeline/orchestration/macro_automation.py",
+    "tests/test_dagster_jobs.py",
+    "tests/test_dagster_macos_agents.py",
+    "tests/test_macro_automation.py",
+    "tests/test_macro_macos_monitor.py",
+    "tests/test_powerbi_automation.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "54780ce36c98082713741a462354bf9f29052db1",
-  "project_digest": "6cd7cf62e50c249d52d67e8e92392900aae0cc983528e10eaebbbf284173e5c3",
+  "prior_head": "b2209198f26893580d048466b6866665bd228675",
+  "project_digest": "2c4e55fe2fa6da48e80258123f5147e5ac5737c9decce5c4602d5d4eeb72419d",
   "recent_commits": [
+    "b2209198f26893580d048466b6866665bd228675 feat(economics): publish reviewed thirteen-series solve feed (#120)",
     "54780ce36c98082713741a462354bf9f29052db1 perf: record rejected rolling candidate (#119)",
     "72eeb181dda46acef737d6b0fdd0edc4e1b8d083 perf: profile historical Gold revision throughput (#118)",
     "5990ec57c03225b474445923da8668a79672791d perf: reduce Gold refresh work and bound core memory (#117)",
-    "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)",
-    "c3d499f1d016355e649f9920929f96bb3915d91d chore: move worker environment and example to project root (#114)"
+    "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)"
   ],
-  "reviewed_digest": "fde7f7f1cdcc3c8ff420e6720a66742fd84d671256b71c977ca83c0e472ff8ab",
+  "reviewed_digest": "78eda72f1dd9c765c3a7344f60c8f580f6daa25a9c91211343170d2dab1e6a26",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-12-05T05:01:50Z | funding-macro-operations-publication
+
+Work performed: Reviewed and packaged all fourteen funding recovery, stopped macro scheduling, macOS service/monitoring, test and documentation changes for the requested commit and push; applied the pinned formatting/lint fixes and retained recurring macro freshness operations as the highest priority.
+Stopping point: The branch contains verified recovery documentation, a stopped configurable 07:00 New York macro schedule with reconciliation/health follow-ups, and opt-in macOS supervision and run-ledger monitoring. The latest operator checkpoint records installed agents unloaded/disabled after Documents access was denied; unattended activation and restart qualification remain pending.
+Highest priority: Establish recurring macro freshness operations
+Next pickup: Resolve macOS background access for the installed disabled agents, prove supervised execution/restart, writer exclusion and missed-run checks, then activate the agreed macro cadence only after qualification. Preserve stopped ECB schedules, paused Power BI sensors and the current pricing policy.
+Verification: The permitted full suite passed 2,333 tests with 21 optional skips and 18 existing backfill deprecation warnings in 275.65 seconds; the separate monitor test also passed. Pinned Ruff, shell syntax, credential-literal, document-link and staleness checks passed. The initial sandbox run had eleven localhost socket failures/errors, resolved by the permitted rerun. Earlier live funding recovery evidence is carried forward; hosted CI and supervised runtime activation remain unverified.
+
+### Checkpoint 2026-12-05T04:54:07Z | macro-launch-agents-disabled
+
+Work performed: Paused the two Power BI sensors and installed dedicated Mac user launch-agent files; after macOS denied Documents access, unloaded and disabled both agents. Added a local missed-run ledger checker with optional notification.
+Stopping point: Both launch agents are installed, unloaded and disabled; macro and follow-up schedules are stopped. Background access resolution remains pending. The missed-run checker is not installed as an agent, and no supervised macro or follow-up run occurred. ECB schedules and credentials remain unchanged.
+Highest priority: Establish recurring macro freshness operations
+Next pickup: Resolve macOS Documents access, re-enable services, complete supervised run and restart proof, deploy and verify missed-run checks, and enable the 07:00 New York schedule only after checks pass. Preserve ECB and pricing policies.
+Verification: Launchctl reported both user agents disabled after their initial exit 126 with macOS Operation not permitted. Five focused actual-checkout tests, including monitor, follow-ups and agent generation, passed; git diff --check passed. Earlier funding recovery evidence is carried forward.
+
+
+### Checkpoint 2026-12-05T04:53:26Z | macro-missed-run-monitor
+
+Work performed: Paused the two Power BI sensors and installed dedicated Mac user launch-agent files, then stopped the services after macOS denied background Documents access. Added an offline-tested scheduled-run ledger check with optional local notification for missing, failed or incomplete macro chains.
+Stopping point: The Mac launch agents are installed but unloaded; macro and follow-up schedules remain stopped. The background access decision is pending. The missed-run checker is not installed as a launch agent, and no supervised macro or follow-up run occurred. ECB schedules and credentials remain unchanged.
+Highest priority: Establish recurring macro freshness operations
+Next pickup: Resolve macOS Documents access, complete a supervised run and restart proof, deploy and verify the missed-run checker, and enable the 07:00 New York schedule only when checks pass. Preserve existing ECB and pricing policies.
+Verification: The isolated monitor test exercised missing, reconciliation, health and success paths against a disposable SQLite ledger. Earlier launch attempts exited 126 with macOS Operation not permitted; both services were booted out. Sensor metadata confirmed the two Power BI sensors stopped. Previous tests and funding recovery evidence are carried forward.
+
+
+### Checkpoint 2026-12-05T04:51:49Z | macos-runtime-access-blocked
+
+Work performed: Paused the two previously running Power BI sensors and installed dedicated user launch-agent files for the existing Mac Dagster instance. Attempted to start the services, then stopped them after macOS blocked background access to Documents.
+Stopping point: Launch agents are installed but unloaded; macro and follow-up schedules remain stopped. No supervised macro job ran, no production data was written in this attempt, and ECB schedule state was not changed. The owner was asked to resolve macOS Documents access. Missed-run monitoring and runtime restart proof remain open.
+Highest priority: Establish recurring macro freshness operations
+Next pickup: Resolve macOS Documents access for the background services, verify exclusive runtime and restart behavior, run the supervised macro/reconciliation/health sequence, establish missed-run notice and only then enable the 07:00 New York macro schedule.
+Verification: Power BI sensor stop commands succeeded and read-only instance metadata confirmed both stopped. Both installed services initially exited 126 with macOS Operation not permitted on the checkout; both were booted out. Existing ECB schedules were not activated. Earlier tests and funding recovery evidence are carried forward.
+
+
+### Checkpoint 2026-12-05T04:40:20Z | macro-macos-supervision-preparation
+
+Work performed: Added a stopped configurable daily macro schedule, persisted reconciliation and health follow-up sensors, and portable macOS user launch-agent generation; retained the funding recovery changes.
+Stopping point: The launch agents are generated only on request and are not installed. Macro scheduling and follow-up sensors remain stopped; two existing Power BI sensors are marked running and the owner choice on their state is pending. Overlap, missed ticks and independent monitoring require qualification. Credentials, grants and ECB schedules were not changed.
+Highest priority: Establish recurring macro freshness operations
+Next pickup: Resolve the existing Power BI sensor state, finish the supervised Mac runtime and verify writer exclusion, health follow-ups and missed-tick response before activating macro scheduling; retain stopped ECB schedules and current pricing rules.
+Verification: Thirty-two Dagster tests passed in the actual checkout; the isolated macOS plist generator test and shell syntax check passed. The custom code-location example loaded. The Mac daemon and scheduled source writes were not started.
+
+
+### Checkpoint 2026-12-05T04:39:41Z | configurable-macro-followups
+
+Work performed: Added a stopped macro schedule and prepared configurable daily macro, persisted funding reconciliation and health follow-up definitions, without changing existing ECB schedules or credentials.
+Stopping point: The macro schedule and follow-up sensors remain stopped. The selected Mac supervisor is not running; two existing Power BI sensors are marked running, and the owner choice on their state is pending. Overlap, missed-tick recovery and independent monitoring still require operational qualification.
+Highest priority: Establish recurring macro freshness operations
+Next pickup: Resolve the existing Power BI sensor state, finish the supervised Mac runtime and verify writer exclusion, health follow-ups and missed-tick response before activating macro scheduling; retain stopped ECB schedules and current pricing rules.
+Verification: Thirty-two isolated Dagster tests passed, including winter/summer schedule timing, configurable definitions, success and failure follow-up routing, and unaffected Power BI tests. The example custom code location loaded. The Mac daemon and scheduled production runs were not started.
+
+
+### Checkpoint 2026-12-05T04:33:24Z | stopped-macro-schedule
+
+Work performed: Prepared an opt-in stopped development PostgreSQL macro schedule for 07:00 daily America/New_York, retaining Gold, FOMC and due gating; preserved the separate ECB schedules and existing funding recovery work.
+Stopping point: The macro schedule remains stopped. Mac supervision, follow-up reconciliation and health ordering, runtime overlap and missed-tick safeguards, and independent monitoring are not yet established. Prior funding recovery changes remain uncommitted; credentials, grants and ECB schedules were not changed.
+Highest priority: Establish recurring macro freshness operations
+Next pickup: Finish and verify the supervised Mac runtime and follow-up reconciliation and health policy, writer exclusion and missed-tick response before activating the new macro schedule; preserve stopped ECB schedules and existing pricing rules.
+Verification: Twelve isolated Dagster job tests passed, including daily schedule evaluation and winter/summer New York timing. No live database read, runtime launch or scheduler activation was performed for this checkpoint; prior funding recovery evidence is carried forward.
+
+
+### Checkpoint 2026-12-05T04:30:35Z | funding-branch-current-remote-main
+
+Work performed: Created fix/funding-freshness-recovery from freshly fetched origin/main b220919, including the merged thirteen-series economic feed; reconciled the remote and local handoffs while preserving both histories and the verified funding-recovery documentation.
+Stopping point: The new branch starts at the current remote main tip. The incident record, Dagster recovery guidance and reconciled master remain uncommitted working-tree changes. Funding recovery evidence is retained; recurring macro scheduling remains unconfigured and the New York business-day pricing proposal remains unapproved.
+Highest priority: Establish recurring macro freshness operations
+Next pickup: Choose the owning supervised runtime and agree the macro/Gold and persisted reconciliation cadence on the confirmed PostgreSQL target, preserving writer serialization, readiness policy and stopped ECB schedules. Keep the current pricing freshness guard until the separate New York business-day contract is reviewed; then resume the retained performance backlog.
+Verification: HEAD equals fetched origin/main b220919 with zero commits ahead or behind. Both prior handoff histories and the two other recovery documents are preserved. Earlier live recovery evidence is carried forward, not rerun: both incremental Gold jobs reported 56 outputs with no failures, 66 recent source/tape dates and 2,165 common SOFR-EFFR dates matched, and nine funding freshness records were present. No commit, push, scheduler activation or new production verification occurred.
+
+### Checkpoint 2026-12-05T04:15:54Z | funding-freshness-recovered
+
+Work performed: Investigated the deployed local warehouse and manual scheduler paths, recovered the configured funding tape and stress dependencies with targeted incremental ingestion/Gold jobs, persisted funding freshness metadata, and documented exact recovery commands; recurring macro operations now take priority over the retained performance backlog.
+Stopping point: The four requested Silver/Gold dates match FRED: SOFR/EFFR December 3, WRESBAL December 2 and RRPONTSYD December 4. All nine funding sources have nonstale metadata; stress reaches December 3 and calendars December 7 because FRED prepublished IORB dates. Recurring macro scheduling remains unconfigured.
+Highest priority: Establish recurring macro freshness operations
+Next pickup: Choose the owning supervised runtime and agree the macro/Gold and persisted reconciliation cadence on the confirmed PostgreSQL target; preserve writer serialization, readiness policy and stopped ECB schedules. Review the December 4 incident record before activation, then resume historical Gold revision throughput work.
+Verification: All eight supported Dagster recovery/maintenance runs succeeded; each incremental Gold job reported 56 outputs and zero failures. Final SQL matches all 66 recent source/tape dates and all 2,165 SOFR-EFFR common historical dates exactly, with nine nonstale records and complete calendar bounds. The full suite, hosted CI, production scheduler cutover and broader macro readiness were not reverified; no forced rebuild, backfill, credentials/grants or runtime code changes were made.
 
 ### Checkpoint 2026-12-05T04:03:33Z | economic-feed-feature-delivery
 

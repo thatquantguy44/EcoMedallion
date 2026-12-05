@@ -137,7 +137,7 @@ def test_sensors_are_stopped_by_default_and_do_not_monitor_export_jobs():
     assert all(
         s.default_status == dagster.DefaultSensorStatus.STOPPED for s in auto.sensors
     )
-    assert {s.name for s in defs.sensors} == {s.name for s in auto.sensors}
+    assert {s.name for s in auto.sensors} <= {s.name for s in defs.sensors}
 
 
 def test_wrong_source_evidence_never_executes_a_workload():

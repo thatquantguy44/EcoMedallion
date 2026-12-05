@@ -169,3 +169,36 @@ def test_ecb_schedules_preserve_wall_clock_across_dst():
             )
             assert (tick.hour, tick.minute) == (hour, minute)
             assert tick.weekday() < 5
+
+
+def test_macro_daily_schedule_is_stopped_and_preserves_new_york_wall_time():
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from dagster._utils.schedules import schedule_execution_time_iterator
+    from fred_pipeline.orchestration.definitions import macro_daily_schedule
+
+    schedule = macro_daily_schedule
+    assert schedule.default_status == dagster.DefaultScheduleStatus.STOPPED
+    assert schedule.cron_schedule == "0 7 * * *"
+    assert schedule.execution_timezone == "America/New_York"
+    result = schedule.evaluate_tick(dagster.build_schedule_context())
+    assert len(result.run_requests) == 1
+    assert result.run_requests[0].run_config == {
+        "environment": "dev",
+        "backend": "postgres",
+        "full": False,
+        "skip_not_due": True,
+        "build_gold": True,
+        "refresh_fomc_calendar": True,
+        "dry_run": False,
+    }
+    assert schedule.job.name == "macro_pipeline_job"
+    for month, expected_hour_utc in ((1, 12), (7, 11)):
+        start = datetime(2026, month, 5, tzinfo=ZoneInfo("America/New_York"))
+        tick = next(
+            schedule_execution_time_iterator(
+                start.timestamp(), schedule.cron_schedule, schedule.execution_timezone
+            )
+        )
+        assert (tick.hour, tick.minute) == (7, 0)
+        assert tick.astimezone(ZoneInfo("UTC")).hour == expected_hour_utc
