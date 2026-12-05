@@ -6,11 +6,11 @@ below. Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Packaged the configurable standalone macOS provisioner, local monitor-agent generator, overdue running-job notices and expanded funding Gold health evidence for the requested commit/push; verified the source update and checked actual runtime state while retaining recurring macro freshness operations as the highest priority.
-Stopping point: The standalone runtime is operating, but macro run b9c50113-116b-4501-8a60-c650b3899da1 is still STARTED and no reconciliation or health run is recorded. Four macro follow-up sensors are running; the daily macro schedule remains inactive and ECB/Power BI automation remains stopped. This source commit is separate from the deployed runtime copy; complete operational qualification before activation.
+Work performed: Prepared the operational handoff for commit, documenting the standalone Mac runtime, completed macro/Gold and funding checks, and the proposed FOMC correction awaiting owner review.
+Stopping point: The macro job returned partial due to the FOMC warning; the daily schedule remains stopped pending review. Power BI sensors and ECB schedules remain stopped. Provider keys previously appeared in session tool output and were not changed.
 Highest priority: Establish recurring macro freshness operations
-Next pickup: Observe the supervised Gold run to completion, verify persisted reconciliation and health, then update the separate runtime copy after draining work and load the expanded funding-tape/calendar checks. Qualify missed-run response and activate the agreed 07:00 New York daily schedule only after all checks pass; preserve ECB, Power BI and pricing policies.
-Verification: All 48 focused Dagster, runtime, Power BI, provisioning and monitoring tests passed in 6.64 seconds; pinned Ruff and document-staleness/whitespace checks passed. Read-only standalone Dagster ledger inspection confirmed the macro run STARTED with no follow-up run yet and four enabled macro sensors. The earlier 2,333-pass full suite and December 4 funding recovery are carried-forward evidence, not rerun for this update; completed live Gold/follow-up and unattended scheduling acceptance remain unverified.
+Next pickup: Obtain the owner decision on the proposed FOMC correction; if approved, integrate and qualify it, load expanded health checks into the drained runtime, rerun necessary checks and enable the 07:00 New York macro schedule only after acceptance. Preserve ECB schedules and pricing policies.
+Verification: For this checkpoint git diff --check passed. Earlier live source-run, funding reconciliation, health, service restart, notification and isolated parser evidence is carried forward from the preceding checkpoint; those checks were not repeated.
 
 ## Next up
 
@@ -44,33 +44,43 @@ Verification: All 48 focused Dagster, runtime, Power BI, provisioning and monito
 <!-- handoff-context:start -->
 {
   "changed_paths": [
-    "docs/deployment/dagster_runbook.md",
-    "docs/handoff.md",
-    "resources/dagster/macos/check_macro_run.py",
-    "resources/dagster/macos/generate_monitor_agent.py",
-    "resources/dagster/macos/provision_runtime.py",
-    "src/fred_pipeline/orchestration/macro_automation.py",
-    "tests/test_macos_monitor_agent.py",
-    "tests/test_macos_runtime_provision.py",
-    "tests/test_macro_automation.py"
+    "docs/handoff.md"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "d04ca822bc3dc4939d956b8953e8ad5542c8c1ab",
+  "prior_head": "a938d1fbe993a52527fbac3d2c03845b57efb8f8",
   "project_digest": "40af56c8350ee2b1f8f16970eae210e51006298dd4e1c632562cacc8d446b06f",
   "recent_commits": [
+    "a938d1fbe993a52527fbac3d2c03845b57efb8f8 feat: add standalone macOS provisioning and monitoring",
     "d04ca822bc3dc4939d956b8953e8ad5542c8c1ab feat: add macro scheduling and macOS recovery tools",
     "b2209198f26893580d048466b6866665bd228675 feat(economics): publish reviewed thirteen-series solve feed (#120)",
     "54780ce36c98082713741a462354bf9f29052db1 perf: record rejected rolling candidate (#119)",
-    "72eeb181dda46acef737d6b0fdd0edc4e1b8d083 perf: profile historical Gold revision throughput (#118)",
-    "5990ec57c03225b474445923da8668a79672791d perf: reduce Gold refresh work and bound core memory (#117)"
+    "72eeb181dda46acef737d6b0fdd0edc4e1b8d083 perf: profile historical Gold revision throughput (#118)"
   ],
-  "reviewed_digest": "fc264ba340ee0159dde7d65a8842bc60cdf234b92b602ac2be5eb86df04b0805",
+  "reviewed_digest": "8fd55cae69d8441ca3e3ba22dcbcbe02fd017f708e75d0d1b4047f9626a2d9d6",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-12-05T15:38:08Z | macro-review-handoff-commit
+
+Work performed: Prepared the operational handoff for commit, documenting the standalone Mac runtime, completed macro/Gold and funding checks, and the proposed FOMC correction awaiting owner review.
+Stopping point: The macro job returned partial due to the FOMC warning; the daily schedule remains stopped pending review. Power BI sensors and ECB schedules remain stopped. Provider keys previously appeared in session tool output and were not changed.
+Highest priority: Establish recurring macro freshness operations
+Next pickup: Obtain the owner decision on the proposed FOMC correction; if approved, integrate and qualify it, load expanded health checks into the drained runtime, rerun necessary checks and enable the 07:00 New York macro schedule only after acceptance. Preserve ECB schedules and pricing policies.
+Verification: For this checkpoint git diff --check passed. Earlier live source-run, funding reconciliation, health, service restart, notification and isolated parser evidence is carried forward from the preceding checkpoint; those checks were not repeated.
+
+
+### Checkpoint 2026-12-05T07:40:35Z | macro-fomc-revision-review
+
+Work performed: Provisioned the configurable standalone Mac runtime, verified supervised services and restart, installed the local missed-run monitor and completed a macro/Gold run plus funding reconciliation and health checks. Investigated the FOMC warning and prepared a parser/calendar correction for owner review.
+Stopping point: Macro run b9c50113-116b-4501-8a60-c650b3899da1 was partial due to a FOMC refresh warning; Gold succeeded. The user decision on two FOMC date corrections is pending, so the macro schedule remains stopped. Power BI sensors and ECB schedules remain stopped. An inspection printed two existing provider keys in session tool output; credentials were not changed.
+Highest priority: Establish recurring macro freshness operations
+Next pickup: Obtain the owner decision on the proposed FOMC correction; if approved, integrate and qualify it, load the expanded health checks into the drained runtime, rerun the necessary checks and enable the 07:00 New York macro schedule only after acceptance. Preserve ECB schedules and pricing policies.
+Verification: All 1,284 selected source series and Gold succeeded; overall macro verdict was partial. Persisted nine-series reconciliation and independent health succeeded, with no missing/stale series and zero DQ errors across 9,100 checks. Fed revised 2027 schedule confirms the mismatch; proposed parser returned seven decision dates and focused FOMC tests passed in an isolated copy. Both services restarted and local monitor test notification was confirmed; privacy setting restored.
+
 
 ### Checkpoint 2026-12-05T05:34:13Z | standalone-runtime-update-publication
 
