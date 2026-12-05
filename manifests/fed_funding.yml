@@ -123,6 +123,37 @@ series:
     max_value: 25
     tags: [rates, funding, sofr, term]
 
+  # Explicit contract-selected compounded averages for economic solves (spec022).
+  - series_id: SOFR90DAYAVG
+    title: 90-Day Average SOFR
+    category: rates
+    frequency: d
+    expected_update_frequency: business_daily
+    units: Percent
+    active: true
+    vintage_enabled: false
+    validation_profile: standard
+    downstream_use_case: economic_solve
+    priority: 3
+    min_value: -1
+    max_value: 25
+    tags: [rates, funding, sofr, compounded_average]
+
+  - series_id: SOFR180DAYAVG
+    title: 180-Day Average SOFR
+    category: rates
+    frequency: d
+    expected_update_frequency: business_daily
+    units: Percent
+    active: true
+    vintage_enabled: false
+    validation_profile: standard
+    downstream_use_case: economic_solve
+    priority: 3
+    min_value: -1
+    max_value: 25
+    tags: [rates, funding, sofr, compounded_average]
+
   - series_id: DFF
     title: Federal Funds Effective Rate
     category: rates

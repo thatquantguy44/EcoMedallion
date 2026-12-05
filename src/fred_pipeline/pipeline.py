@@ -90,8 +90,10 @@ class BufferedSeriesOutcome:
     observations_extracted: int
 
 
-def _make_fred(config: PipelineConfig, *, session: Any = None) -> SourceClient:
-    return FredClient(
+def _make_fred(
+    config: PipelineConfig, *, session: Any = None, client_class=None
+) -> SourceClient:
+    return (FredClient if client_class is None else client_class)(
         api_key=config.fred_api_key,
         base_url=config.fred_base_url,
         timeout=config.request_timeout_seconds,
@@ -500,9 +502,13 @@ class FredPipeline:
         persist_audit: bool = True,
         notify_transport: Any = None,
         alert_transport: Any = None,
+        safe_errors: bool = False,
+        plan_notifications: bool = True,
     ):
         self.config = config
         self.persist_audit = persist_audit
+        self._safe_errors = safe_errors
+        self._plan_notifications = plan_notifications
         # Per-source client cache. ``client`` (back-compat) seeds the default
         # "fred" source; ``clients`` supplies/overrides any source explicitly.
         # Anything not provided is built lazily from SOURCE_FACTORIES.
@@ -562,9 +568,19 @@ class FredPipeline:
             ):
                 raise NetworkPreflightError("FRED has no selected route for this run")
             else:
-                client = factory(self.config)
+                client = self._make_source_client(source, factory)
             self._clients[source] = client
         return client
+
+    def _make_source_client(self, source: str, factory: Any) -> SourceClient:
+        if self._safe_errors and source == "fred" and factory is _make_fred:
+            from fred_pipeline.economic_feed_client import EconomicFeedFredClient
+
+            return _make_fred(self.config, client_class=EconomicFeedFredClient)
+        return factory(self.config)
+
+    def _error_detail(self, error: Exception) -> str:
+        return type(error).__name__ if self._safe_errors else str(error)
 
     def _clear_source_run_caches(self) -> None:
         for client in self._clients.values():
@@ -590,7 +606,11 @@ class FredPipeline:
 
         if self.config.network.mode == "env":
             with span("startup.network", kind="stage"):
-                self._smtp_routes = plan_alert_smtp(self.config.environment.value)
+                self._smtp_routes = (
+                    plan_alert_smtp(self.config.environment.value)
+                    if self._plan_notifications
+                    else None
+                )
             self._network_active = True
             try:
                 yield
@@ -638,7 +658,7 @@ class FredPipeline:
             previous = self._clients.pop(source, None)
             if previous is not None and hasattr(previous, "_session"):
                 previous._session.close()
-            client = factory(self.config)
+            client = self._make_source_client(source, factory)
             if not isinstance(client, HTTPSource):
                 self._clients[source] = client
                 continue
@@ -684,7 +704,11 @@ class FredPipeline:
 
         from fred_pipeline.governance.email_network import alert_http_targets
 
-        alert_targets = alert_http_targets(self.config.environment.value)
+        alert_targets = (
+            alert_http_targets(self.config.environment.value)
+            if self._plan_notifications
+            else []
+        )
         for url, label in alert_targets:
             register(url, label, {}, False)
 
@@ -751,7 +775,11 @@ class FredPipeline:
                 if _origin(url) in routes
             }
         )
-        self._smtp_routes = plan_alert_smtp(self.config.environment.value)
+        self._smtp_routes = (
+            plan_alert_smtp(self.config.environment.value)
+            if self._plan_notifications
+            else None
+        )
         self._network_active = True
         try:
             yield
@@ -1478,8 +1506,10 @@ class FredPipeline:
             )
         except Exception as exc:  # isolate per-series failures in legacy mode
             set_span_outcome("failed")
-            sr.complete(RunStatus.FAILED, error_message=str(exc))
-            log.exception("Series %s failed", spec.series_id)
+            sr.complete(RunStatus.FAILED, error_message=self._error_detail(exc))
+            log.exception(
+                "Series %s failed", spec.series_id, exc_info=not self._safe_errors
+            )
 
     @timed(
         "extract.materialize",
@@ -1551,8 +1581,10 @@ class FredPipeline:
             )
         except Exception as exc:  # isolate per-series failures
             set_span_outcome("failed")
-            sr.complete(RunStatus.FAILED, error_message=str(exc))
-            log.exception("Series %s failed", spec.series_id)
+            sr.complete(RunStatus.FAILED, error_message=self._error_detail(exc))
+            log.exception(
+                "Series %s failed", spec.series_id, exc_info=not self._safe_errors
+            )
             return None
 
     def _complete_materialized_series(
@@ -1675,11 +1707,15 @@ class FredPipeline:
                         else 0
                     ),
                     dq_passed=materialized.report.passed,
-                    error_message=f"Batch {phase} persistence failed: {exc}",
+                    error_message=f"Batch {phase} persistence failed: {self._error_detail(exc)}",
                 )
             run.finalize()
             self._persist_run(run)
-            log.exception("Run-batched %s persistence failed", phase)
+            log.exception(
+                "Run-batched %s persistence failed",
+                phase,
+                exc_info=not self._safe_errors,
+            )
             raise
 
     def _update_run_progress(self, run: EtlRun, *, total: int) -> None:
@@ -1707,6 +1743,7 @@ class FredPipeline:
                 "Failed to persist incremental audit for run %s series %s",
                 run.run_id,
                 series_run.series_id,
+                exc_info=not self._safe_errors,
             )
 
     def _partition_by_due_date(
@@ -1907,7 +1944,11 @@ class FredPipeline:
 
                     record.status = StageStatus.FAILED
                     record.error_type = "AuditPersistenceError"
-            log.exception("Failed to persist audit records for run %s", run.run_id)
+            log.exception(
+                "Failed to persist audit records for run %s",
+                run.run_id,
+                exc_info=not self._safe_errors,
+            )
 
 
 @performance_run

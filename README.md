@@ -145,6 +145,11 @@ fred-bronze-to-gold-pipeline/
 
 ## Quickstart (local)
 
+For the reviewed thirteen-series optimizer input, use the separate
+[economic solve feed](docs/development/economic_solve_feed.md) refresh command.
+Its typed quote bases and coherent source dates are independent of instrument
+money-market yield conversion.
+
 Before contributing, read the current state and newest checkpoint in the
 [canonical handoff](docs/handoff.md). Follow the
 [checkpoint workflow](docs/development/handoff_checkpoints.md) for commits,

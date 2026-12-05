@@ -1,0 +1,10 @@
+{
+  "as_of_date": "2026-12-05",
+  "observation_date": "2026-12-03",
+  "run_id": "17d5061994d242e39801c3171d791ed9",
+  "selection_cutoff_date": "2026-12-04",
+  "series_count": 13,
+  "series_succeeded": 13,
+  "snapshot_hash": "89a9c1f7386525d69b012515155fb752e6ba859eb89b179014d1b7accc29d40d",
+  "status": "published"
+}
