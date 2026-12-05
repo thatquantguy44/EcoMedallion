@@ -139,6 +139,8 @@ and notification visibility depends on macOS permissions. It cannot detect or
 notify during sleep, logout, power loss or a stopped monitor, so it is not an
 independent off-host alert. If changing the macro cadence, update the monitor's
 time zone and deadline to match and verify its daily-calendar assumptions.
+Set `--not-before YYYY-MM-DD` to the first expected scheduled day when enabling
+midday, so the monitor does not report a run that predates activation as missed.
 
 ## Per-report Power BI jobs
 

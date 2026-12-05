@@ -1,6 +1,6 @@
 import importlib.util
 import sqlite3
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location(
@@ -42,3 +42,16 @@ def test_daily_monitor_requires_schedule_lineage_and_followups(tmp_path):
         monitor.assess(db, datetime(2026, 12, 4, 13, tzinfo=timezone.utc))[0]
         == "waiting"
     )
+
+
+def test_monitor_waits_until_first_expected_date(tmp_path):
+    missing_db = tmp_path / "not-yet-created.db"
+    now = datetime(2026, 12, 5, 16, tzinfo=timezone.utc)
+    assert monitor.assess(missing_db, now, not_before=date(2026, 12, 6))[0] == "waiting"
+    db = tmp_path / "runs.db"
+    with sqlite3.connect(db) as c:
+        c.executescript(
+            "CREATE TABLE runs (id INTEGER PRIMARY KEY, run_id TEXT, status TEXT, pipeline_name TEXT, create_timestamp TEXT); CREATE TABLE run_tags (run_id TEXT, key TEXT, value TEXT);"
+        )
+    next_day = datetime(2026, 12, 6, 16, tzinfo=timezone.utc)
+    assert monitor.assess(db, next_day, not_before=date(2026, 12, 6))[0] == "missing"

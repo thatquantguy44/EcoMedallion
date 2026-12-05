@@ -4,6 +4,7 @@ import argparse
 import os
 import plistlib
 from pathlib import Path
+from datetime import date
 
 
 def main():
@@ -13,6 +14,7 @@ def main():
     p.add_argument("--zone", default="America/New_York")
     p.add_argument("--deadline-hour", type=int, default=10, choices=range(24))
     p.add_argument("--interval", type=int, default=1800)
+    p.add_argument("--not-before", type=date.fromisoformat)
     a = p.parse_args()
     root = a.root.expanduser().resolve(strict=True)
     home = root / ".dagster"
@@ -44,6 +46,8 @@ def main():
         "StandardOutPath": str(home / (label + ".out.log")),
         "StandardErrorPath": str(home / (label + ".err.log")),
     }
+    if a.not_before is not None:
+        body["ProgramArguments"].extend(["--not-before", a.not_before.isoformat()])
     fd = os.open(a.output, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "wb") as f:
         plistlib.dump(body, f)

@@ -4,13 +4,15 @@ import argparse
 import json
 import sqlite3
 import subprocess
-from datetime import datetime, time, timezone
+from datetime import date, datetime, time, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 
-def assess(db, now, zone="America/New_York", deadline_hour=10):
+def assess(db, now, zone="America/New_York", deadline_hour=10, not_before=None):
     local = now.astimezone(ZoneInfo(zone))
+    if not_before is not None and local.date() < not_before:
+        return "waiting", "Monitoring starts on the first scheduled date."
     if local.time() < time(deadline_hour):
         return "waiting", "The daily macro deadline has not yet arrived."
     midnight = datetime.combine(
@@ -66,6 +68,7 @@ def main():
     p.add_argument("--dagster-home", type=Path, required=True)
     p.add_argument("--zone", default="America/New_York")
     p.add_argument("--deadline-hour", type=int, default=10, choices=range(24))
+    p.add_argument("--not-before", type=date.fromisoformat)
     p.add_argument("--notify", action="store_true")
     args = p.parse_args()
     try:
@@ -74,6 +77,7 @@ def main():
             datetime.now(timezone.utc),
             args.zone,
             args.deadline_hour,
+            args.not_before,
         )
     except (sqlite3.Error, OSError, ValueError):
         code, message = "unknown", "Cannot inspect the Dagster run ledger."

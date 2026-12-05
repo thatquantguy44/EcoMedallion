@@ -10,7 +10,7 @@ see section 13 for the current correction).
 **Produces:** the `meeting_dates` block of [`config/fomc.yml`](../../config/fomc.yml)
 **Code:** `src/fred_pipeline/catalogs/fomc_calendar.py` (pure parser +
 `requests`/Selenium fetch) · `scripts/scrape_fomc_calendar.py` (CLI)
-**Related:** [`powerbi_report_build_plan.md`](powerbi_report_build_plan.md) §Report 6
+**Related:** [`powerbi_report_build_plan.md`](../reporting/powerbi_report_build_plan.md) §Report 6
 
 ---
 
@@ -495,3 +495,49 @@ funding Gold relations. The daily `macro_daily` schedule must remain stopped
 until those checks pass. Preserve stopped ECB/Power BI automation and the
 existing pricing policy. Stopping `macro_daily` is the immediate scheduling
 rollback; file rollback uses the retained copies while the runtime is drained.
+
+### Deployment acceptance
+
+The operating copy was confirmed at the user-selected standalone runtime,
+with Dagster state separate from the checkout. A concurrent maintenance run
+had already updated the three files and started qualification when this
+session reached its drain gate. The gate refused a competing restart.
+Subsequent inspection found all three runtime files byte-identical to reviewed
+source commit `928f2eb`, with restarted service PIDs and a healthy webserver.
+Exact original files were preserved against their initial SHA-256 hashes for
+rollback; protected configuration and credentials were not included or changed.
+
+Live acceptance evidence, December 5:
+
+| Check | Run / result |
+| --- | --- |
+| Online FOMC refresh | `502b161c-f015-48f0-9a70-20924011762e`: success, no change/drift, 417 days runway |
+| Bounded nine-series macro/Gold | `83432efa-fd03-4d66-90fd-de23072f023e`: success; extraction, FOMC, Gold, audit and release-calendar stages succeeded |
+| Persisted reconciliation | `05ea6480-198b-4d88-b6d4-9bc93afe19dc`: nine sources, zero drift/errors/warnings, zero missing/stale |
+| Expanded health | `aef1dbcd-9536-4133-977c-48ea61ba16ec`: success before activation; independent repeat `5012a972-6668-4752-9374-8d4083a760be` also passed, with nine sources, 68 DQ checks and zero DQ errors |
+
+Read-only SQL confirmed nine current Gold meeting-path dates, excluding both
+obsolete dates, and probabilities summing to one for each meeting. All nine
+funding freshness records were nonstale. The four requested source/tape
+frontiers remained SOFR/EFFR December 3, WRESBAL December 2 and RRPONTSYD
+December 4, retaining their original units. SOFR–EFFR matched exactly on all
+2,165 common dates. FEDWIRE and the other calendars cover through December 7
+because of the provider-published future IORB dates described in the funding
+incident record.
+
+At the independent final check, `macro_daily` was RUNNING with cron
+`0 7 * * *`, timezone `America/New_York`, development PostgreSQL, incremental
+ingestion, due gating, FOMC refresh and Gold enabled. Four macro follow-up
+sensors were running; ECB schedules and Power BI automation remained stopped.
+Scheduler, sensor and queue heartbeats were recent and the webserver returned
+HTTP 200. The operating health request includes Latest, funding tape, market
+calendar and funding stress evidence.
+
+The first eligible clock tick is **December 6, 2026 at 07:00 New York
+(12:00 UTC)**. The local monitor uses `--not-before 2026-12-06` and reports
+waiting, avoiding a false missed-run notice for the pre-activation morning.
+Six focused first-date monitor/follow-up checks passed after that small monitor
+update; the 2,341-pass full suite above predates it. These are manual bounded
+qualification results: the first clock-triggered full macro run and its
+automatic follow-up chain still require observation, and wider-universe and
+off-host outage guarantees are not established by this slice.

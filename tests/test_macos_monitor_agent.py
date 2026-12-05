@@ -30,10 +30,13 @@ def test_monitor_agent_is_configurable_and_does_not_overwrite(tmp_path):
         "11",
         "--interval",
         "900",
+        "--not-before",
+        "2026-12-06",
     ]
     assert subprocess.run(args, capture_output=True).returncode == 0
     data = plistlib.loads(output.read_bytes())
     assert data["StartInterval"] == 900
     assert "Europe/London" in data["ProgramArguments"]
+    assert "2026-12-06" in data["ProgramArguments"]
     assert str(root / ".dagster") in data["ProgramArguments"]
     assert subprocess.run(args, capture_output=True).returncode != 0
