@@ -96,7 +96,7 @@ def main():
     temp.replace(state_file)
     if (
         args.notify
-        and code not in ("ok", "waiting", "running")
+        and code not in ("ok", "waiting")
         and (
             not previous
             or previous.get("status") != code

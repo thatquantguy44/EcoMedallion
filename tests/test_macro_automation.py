@@ -56,6 +56,12 @@ def test_followups_match_only_scheduled_runs_and_use_bound_config():
         sensor = sensors["reconciliation_success_to_health"]
         health = sensor(context(sensor, recon))
         assert health.run_key == f"health-{recon.run_id}"
+        assert set(health.run_config["required_gold_relations"]) == {
+            "gold_fred_latest_observation",
+            "gold_funding_tape_daily",
+            "gold_market_calendar",
+            "gold_funding_stress_daily",
+        }
         dagster.validate_run_config(JOBS["warehouse_health_job"], health.run_config)
         manual = JOBS["macro_pipeline_job"].execute_in_process(
             instance=instance, resources={"runtime": Runtime()}

@@ -44,6 +44,8 @@ def _request(run, stage, environment="dev", backend="postgres", series=FUNDING_S
             "series": series,
             "required_gold_relations": [
                 "gold_fred_latest_observation",
+                "gold_funding_tape_daily",
+                "gold_market_calendar",
                 "gold_funding_stress_daily",
             ],
         },

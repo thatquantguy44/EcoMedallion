@@ -74,6 +74,30 @@ Dagster execution opens an already initialized PostgreSQL schema without DDL;
 provision it using the existing warehouse setup before polling. Local SQLite
 remains a development option and retains its existing locking semantics.
 
+## Standalone macOS runtime location
+
+Choose a runtime directory outside protected Documents, Desktop and Downloads.
+The location is an operator argument, not a repository constant. Starting from a
+clean reviewed checkout with the existing development virtual environment and
+protected configuration, for example:
+
+```sh
+python3 resources/dagster/macos/provision_runtime.py --source "$PWD" \
+  --target "$HOME/Services/EcoMedallion"
+```
+
+The command refuses an existing target or dirty checkout; it copies tracked
+files, local configuration, and the Python environment into a private directory,
+rebases source-root references in worker environment files and executable
+entrypoints, and creates a **new** Dagster home with stopped schedules. It does
+not copy ignored `data` or old run history, change the business database or
+start services. It duplicates protected configuration, so keep the runtime
+private and remove it securely when no longer needed. Review any local absolute
+paths outside the original checkout, other venv links and deployment-specific
+inputs before use; copies do not automatically update when the source changes.
+Select exactly one active Dagster instance and drain or disable other writers.
+Moving run history requires a separately tested migration.
+
 ## macOS development supervision preparation
 
 The optional user launch-agent generator writes two plist files to a chosen
@@ -95,6 +119,26 @@ User launch agents run only in the logged-in user session and do not guarantee
 a run while the Mac sleeps or is powered off. Independent missed-run/outage
 monitoring and recovery still need to be qualified. Generated logs under the
 Dagster home are operationally sensitive; protect and rotate them.
+
+### Optional local missed-run notice
+
+Generate a separate user launch agent with an operator-selected runtime root,
+time zone, deadline hour and polling interval:
+
+```sh
+python3 resources/dagster/macos/generate_monitor_agent.py --root "$PWD" \
+  --output /private/tmp/org.ecomedallion.dagster.monitor.plist \
+  --zone America/New_York --deadline-hour 10 --interval 1800
+```
+
+The checker reads the local Dagster run ledger and records a private status
+file; it uses a local macOS notification for missing, failed or incomplete
+scheduled macro/reconciliation/health evidence after the deadline. A still
+running job is reported as in progress. The agent must be installed separately,
+and notification visibility depends on macOS permissions. It cannot detect or
+notify during sleep, logout, power loss or a stopped monitor, so it is not an
+independent off-host alert. If changing the macro cadence, update the monitor's
+time zone and deadline to match and verify its daily-calendar assumptions.
 
 ## Per-report Power BI jobs
 

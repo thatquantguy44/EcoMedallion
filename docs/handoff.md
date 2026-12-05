@@ -6,19 +6,20 @@ below. Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Reviewed and packaged all fourteen funding recovery, stopped macro scheduling, macOS service/monitoring, test and documentation changes for the requested commit and push; applied the pinned formatting/lint fixes and retained recurring macro freshness operations as the highest priority.
-Stopping point: The branch contains verified recovery documentation, a stopped configurable 07:00 New York macro schedule with reconciliation/health follow-ups, and opt-in macOS supervision and run-ledger monitoring. The latest operator checkpoint records installed agents unloaded/disabled after Documents access was denied; unattended activation and restart qualification remain pending.
+Work performed: Packaged the configurable standalone macOS provisioner, local monitor-agent generator, overdue running-job notices and expanded funding Gold health evidence for the requested commit/push; verified the source update and checked actual runtime state while retaining recurring macro freshness operations as the highest priority.
+Stopping point: The standalone runtime is operating, but macro run b9c50113-116b-4501-8a60-c650b3899da1 is still STARTED and no reconciliation or health run is recorded. Four macro follow-up sensors are running; the daily macro schedule remains inactive and ECB/Power BI automation remains stopped. This source commit is separate from the deployed runtime copy; complete operational qualification before activation.
 Highest priority: Establish recurring macro freshness operations
-Next pickup: Resolve macOS background access for the installed disabled agents, prove supervised execution/restart, writer exclusion and missed-run checks, then activate the agreed macro cadence only after qualification. Preserve stopped ECB schedules, paused Power BI sensors and the current pricing policy.
-Verification: The permitted full suite passed 2,333 tests with 21 optional skips and 18 existing backfill deprecation warnings in 275.65 seconds; the separate monitor test also passed. Pinned Ruff, shell syntax, credential-literal, document-link and staleness checks passed. The initial sandbox run had eleven localhost socket failures/errors, resolved by the permitted rerun. Earlier live funding recovery evidence is carried forward; hosted CI and supervised runtime activation remain unverified.
+Next pickup: Observe the supervised Gold run to completion, verify persisted reconciliation and health, then update the separate runtime copy after draining work and load the expanded funding-tape/calendar checks. Qualify missed-run response and activate the agreed 07:00 New York daily schedule only after all checks pass; preserve ECB, Power BI and pricing policies.
+Verification: All 48 focused Dagster, runtime, Power BI, provisioning and monitoring tests passed in 6.64 seconds; pinned Ruff and document-staleness/whitespace checks passed. Read-only standalone Dagster ledger inspection confirmed the macro run STARTED with no follow-up run yet and four enabled macro sensors. The earlier 2,333-pass full suite and December 4 funding recovery are carried-forward evidence, not rerun for this update; completed live Gold/follow-up and unattended scheduling acceptance remain unverified.
 
 ## Next up
 
 1. Establish recurring macro freshness operations
-   Resolve background access for the installed disabled macOS agents. Prove
-   supervised execution/restart, serialized writers, reconciliation/health
-   follow-ups and missed-run response before activation. Preserve stopped ECB
-   schedules, paused Power BI sensors and the current pricing policy. See the
+   Complete the supervised macro/Gold run and verify persisted reconciliation
+   and health. Drain work before updating the separate runtime from this
+   reviewed source and loading the expanded funding/calendar checks. Qualify
+   missed-run response before activating the 07:00 New York daily schedule;
+   preserve stopped ECB/Power BI automation and current pricing policy. See the
    [funding recovery](handoffs/funding_freshness_2026-12-04.md) and
    [Dagster runbook](deployment/dagster_runbook.md).
 2. Review the New York business-day freshness contract
@@ -45,36 +46,84 @@ Verification: The permitted full suite passed 2,333 tests with 21 optional skips
   "changed_paths": [
     "docs/deployment/dagster_runbook.md",
     "docs/handoff.md",
-    "docs/handoffs/funding_freshness_2026-12-04.md",
-    "resources/dagster/examples/custom_macro_definitions.py",
     "resources/dagster/macos/check_macro_run.py",
-    "resources/dagster/macos/dagster-service.sh",
-    "resources/dagster/macos/generate_launch_agents.py",
-    "src/fred_pipeline/orchestration/definitions.py",
+    "resources/dagster/macos/generate_monitor_agent.py",
+    "resources/dagster/macos/provision_runtime.py",
     "src/fred_pipeline/orchestration/macro_automation.py",
-    "tests/test_dagster_jobs.py",
-    "tests/test_dagster_macos_agents.py",
-    "tests/test_macro_automation.py",
-    "tests/test_macro_macos_monitor.py",
-    "tests/test_powerbi_automation.py"
+    "tests/test_macos_monitor_agent.py",
+    "tests/test_macos_runtime_provision.py",
+    "tests/test_macro_automation.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "b2209198f26893580d048466b6866665bd228675",
-  "project_digest": "2c4e55fe2fa6da48e80258123f5147e5ac5737c9decce5c4602d5d4eeb72419d",
+  "prior_head": "d04ca822bc3dc4939d956b8953e8ad5542c8c1ab",
+  "project_digest": "40af56c8350ee2b1f8f16970eae210e51006298dd4e1c632562cacc8d446b06f",
   "recent_commits": [
+    "d04ca822bc3dc4939d956b8953e8ad5542c8c1ab feat: add macro scheduling and macOS recovery tools",
     "b2209198f26893580d048466b6866665bd228675 feat(economics): publish reviewed thirteen-series solve feed (#120)",
     "54780ce36c98082713741a462354bf9f29052db1 perf: record rejected rolling candidate (#119)",
     "72eeb181dda46acef737d6b0fdd0edc4e1b8d083 perf: profile historical Gold revision throughput (#118)",
-    "5990ec57c03225b474445923da8668a79672791d perf: reduce Gold refresh work and bound core memory (#117)",
-    "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)"
+    "5990ec57c03225b474445923da8668a79672791d perf: reduce Gold refresh work and bound core memory (#117)"
   ],
-  "reviewed_digest": "78eda72f1dd9c765c3a7344f60c8f580f6daa25a9c91211343170d2dab1e6a26",
+  "reviewed_digest": "fc264ba340ee0159dde7d65a8842bc60cdf234b92b602ac2be5eb86df04b0805",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-12-05T05:34:13Z | standalone-runtime-update-publication
+
+Work performed: Packaged the configurable standalone macOS provisioner, local monitor-agent generator, overdue running-job notices and expanded funding Gold health evidence for the requested commit/push; verified the source update and checked actual runtime state while retaining recurring macro freshness operations as the highest priority.
+Stopping point: The standalone runtime is operating, but macro run b9c50113-116b-4501-8a60-c650b3899da1 is still STARTED and no reconciliation or health run is recorded. Four macro follow-up sensors are running; the daily macro schedule remains inactive and ECB/Power BI automation remains stopped. This source commit is separate from the deployed runtime copy; complete operational qualification before activation.
+Highest priority: Establish recurring macro freshness operations
+Next pickup: Observe the supervised Gold run to completion, verify persisted reconciliation and health, then update the separate runtime copy after draining work and load the expanded funding-tape/calendar checks. Qualify missed-run response and activate the agreed 07:00 New York daily schedule only after all checks pass; preserve ECB, Power BI and pricing policies.
+Verification: All 48 focused Dagster, runtime, Power BI, provisioning and monitoring tests passed in 6.64 seconds; pinned Ruff and document-staleness/whitespace checks passed. Read-only standalone Dagster ledger inspection confirmed the macro run STARTED with no follow-up run yet and four enabled macro sensors. The earlier 2,333-pass full suite and December 4 funding recovery are carried-forward evidence, not rerun for this update; completed live Gold/follow-up and unattended scheduling acceptance remain unverified.
+
+### Checkpoint 2026-12-05T05:27:17Z | macro-gold-in-progress
+
+Work performed: Provisioned the configurable standalone Mac runtime, verified supervised service restarts and installed the local missed-run monitor. Launched the macro/Gold job; improved configurable provisioning and monitoring scripts and expanded funding health relations.
+Stopping point: Macro job b9c50113-116b-4501-8a60-c650b3899da1 remains running in Gold; reconciliation and health have not run. The daily macro and ECB schedules and Power BI sensors remain stopped. The desktop notification test was seen after temporarily allowing sharing notifications; the original privacy preference was restored.
+Highest priority: Establish recurring macro freshness operations
+Next pickup: Observe the Gold stage to completion, run persisted reconciliation and health, load the expanded health definition, and activate the daily 07:00 New York macro schedule only if all checks pass. Preserve ECB schedules and pricing policies.
+Verification: Audit recorded all 1,284 selected ingestion series succeeded with zero failures; Gold remains running. Both services survived restart and webserver returned HTTP 200; the monitor ran and a test notification was confirmed by the user. Six isolated provisioning, monitoring and follow-up tests and Ruff checks passed. Earlier funding recovery evidence is carried forward.
+
+
+### Checkpoint 2026-12-05T05:15:50Z | macro-health-scope
+
+Work performed: Provisioned a configurable standalone Mac runtime, verified supervised restarts and installed a local missed-run monitor. The supervised incremental macro/Gold pass is in progress; expanded automated funding health evidence to include the funding tape and market calendar.
+Stopping point: Macro job b9c50113-116b-4501-8a60-c650b3899da1 is running; reconciliation and health have not run. The daily macro and ECB schedules and Power BI sensors remain stopped. The monitor reported waiting; visual notification confirmation is pending.
+Highest priority: Establish recurring macro freshness operations
+Next pickup: Observe the current macro pass, run persisted reconciliation and health, qualify follow-up chain and monitor, and activate the 07:00 New York schedule only after checks pass. Preserve ECB schedules and pricing policies.
+Verification: At the latest audit check the macro pass reported 816 of 1,284 series succeeded and zero failed. Three isolated follow-up tests passed with expanded Gold relations. Both services survived restart and webserver returned HTTP 200; the local monitor reported waiting. Earlier funding-recovery evidence is carried forward.
+
+
+### Checkpoint 2026-12-05T05:12:25Z | standalone-macro-running
+
+Work performed: Provisioned the configurable standalone Mac runtime, verified launchd restarts and installed an opt-in local missed-run monitor. The supervised macro/Gold job is running with outbound alert delivery suppressed.
+Stopping point: Macro job b9c50113-116b-4501-8a60-c650b3899da1 is running; reconciliation and health have not run. The daily macro and ECB schedules and Power BI sensors remain stopped. The local monitor has run and is waiting for its 10:00 New York deadline; desktop delivery is unverified.
+Highest priority: Establish recurring macro freshness operations
+Next pickup: Observe the macro run to completion, run and verify persisted reconciliation and health, validate missed-run notification delivery, and enable the daily 07:00 New York macro schedule only if checks pass. Preserve ECB and pricing policies.
+Verification: Daemon and loopback webserver survived restart, webserver returned HTTP 200, and the local monitor ran once and recorded waiting. Audit showed the macro run still running with 416 of 1,284 series succeeded and no failures at the check. Four isolated provisioner/monitor tests passed; previous funding recovery evidence is carried forward.
+
+
+### Checkpoint 2026-12-05T05:10:21Z | local-macro-monitor-prepared
+
+Work performed: Provisioned a configurable private Mac runtime, repointed launch agents and proved supervised restart; launched the incremental macro/Gold job. Added an opt-in configurable local missed-run agent generator.
+Stopping point: The macro job is in progress; reconciliation and health have not yet run. The daily macro and ECB schedules remain stopped and Power BI sensors remain stopped. The local monitor agent is generated but not installed or verified; external alert delivery is suppressed in the runtime.
+Highest priority: Establish recurring macro freshness operations
+Next pickup: Observe the macro run to completion, run and verify persisted reconciliation and health, deploy and verify the local missed-run notice, then enable the 07:00 New York macro schedule only if checks pass. Preserve ECB schedules and pricing policies.
+Verification: Dagster services ran after restart and the webserver returned HTTP 200. The new instance showed ECB, macro and Power BI automation stopped before macro follow-up sensors were enabled. Dependency and provisioner checks passed; the monitor-generator isolated test passed. The macro job remains STARTED; no source-run completion is claimed.
+
+
+### Checkpoint 2026-12-05T05:09:13Z | standalone-macro-runtime-in-progress
+
+Work performed: Provisioned a configurable private standalone Mac runtime outside Documents, repointed the existing user launch agents, disabled external alert delivery for that runtime, verified both services restart, and launched one supervised macro/Gold job with the daily schedule stopped.
+Stopping point: The supervised macro job is in progress; reconciliation and health have not yet run. The daily schedule and ECB schedules remain stopped, Power BI sensors are stopped, and the missed-run monitor is prepared but not activated. Runtime has new Dagster state; the prior checkout and its history remain intact.
+Highest priority: Establish recurring macro freshness operations
+Next pickup: Observe the current macro job to completion, run and verify persisted reconciliation and health, deploy and verify missed-run monitoring, and activate the 07:00 New York macro schedule only if all checks pass. Preserve ECB schedules and pricing policies.
+Verification: Both launch agents reached running state and survived a supervised restart; the local webserver returned HTTP 200. The new instance showed ECB, macro and Power BI stopped before enabling only macro follow-up sensors. Dependency check passed; the configurable provisioner passed an isolated path/replacement test. Source job status STARTED; no completion claimed.
+
 
 ### Checkpoint 2026-12-05T05:01:50Z | funding-macro-operations-publication
 
