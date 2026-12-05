@@ -330,9 +330,22 @@ def parse_fomc_calendar(html: str, *, warn: bool = True) -> list[FOMCMeeting]:
 
     for year, fragment in _year_segments(html):
         pending_month: str | None = None
+        preceding_decision: date | None = None
 
         for line in _text_lines(fragment):
             lowered = line.lower()
+            # On the Fed's 2027 page the strategy-only label follows its
+            # date as a separate block. It is not a rate decision.
+            if lowered == "monetary policy strategy meeting":
+                if preceding_decision is None:
+                    raise FOMCScrapeError(
+                        "strategy-only label without an adjacent meeting"
+                    )
+                del meetings[preceding_decision]
+                per_year[year] -= 1
+                preceding_decision = None
+                continue
+            preceding_decision = None
 
             # Publication metadata ("Minutes ... (Released April 9, 2025)").
             # Checked first: its embedded date must never read as a meeting.
@@ -373,6 +386,7 @@ def parse_fomc_calendar(html: str, *, warn: bool = True) -> list[FOMCMeeting]:
             if meeting.decision_date not in meetings:
                 meetings[meeting.decision_date] = meeting
                 per_year[year] = per_year.get(year, 0) + 1
+                preceding_decision = meeting.decision_date
 
     # The furthest-out meeting is announced in prose below the last panel, so
     # it has no year panel of its own and the row scanner above cannot see it.

@@ -744,7 +744,7 @@ def test_apply_calendar_refresh_appends_at_the_end():
     lines = updated.splitlines()
     md_idx = lines.index("meeting_dates:")
     item_lines = [
-        line for line in lines[md_idx + 1:] if line.strip().startswith('- "')
+        line for line in lines[md_idx + 1 :] if line.strip().startswith('- "')
     ]
     assert item_lines[-1] == '  - "2026-08-12"'
 
@@ -771,7 +771,12 @@ def test_apply_calendar_refresh_skips_present_dates_but_keeps_new_ones():
         for line in updated.splitlines()
         if line.strip().startswith('- "')
     ]
-    assert item_lines == ['- "2026-01-15"', '- "2026-02-01"', '- "2026-03-18"', '- "2026-06-10"']
+    assert item_lines == [
+        '- "2026-01-15"',
+        '- "2026-02-01"',
+        '- "2026-03-18"',
+        '- "2026-06-10"',
+    ]
 
 
 def test_apply_calendar_refresh_preserves_the_leading_comment_on_reorder():
@@ -791,7 +796,11 @@ def test_apply_calendar_refresh_preserves_the_leading_comment_on_reorder():
 def test_apply_calendar_refresh_renders_projection_suffix():
     updated = apply_calendar_refresh(
         _SYNTHETIC_CONFIG,
-        [FOMCMeeting(date(2026, 2, 1), date(2026, 1, 31), 2026, is_projection_meeting=True)],
+        [
+            FOMCMeeting(
+                date(2026, 2, 1), date(2026, 1, 31), 2026, is_projection_meeting=True
+            )
+        ],
         last_verified=date(2026, 2, 2),
     )
     assert '  - "2026-02-01"  # SEP / projections' in updated.splitlines()
@@ -896,7 +905,11 @@ def test_apply_calendar_refresh_output_still_parses_as_yaml():
 
     updated = apply_calendar_refresh(
         _SYNTHETIC_CONFIG,
-        [FOMCMeeting(date(2026, 2, 1), date(2026, 1, 31), 2026, is_projection_meeting=True)],
+        [
+            FOMCMeeting(
+                date(2026, 2, 1), date(2026, 1, 31), 2026, is_projection_meeting=True
+            )
+        ],
         last_verified=date(2026, 2, 2),
     )
     parsed = yaml.safe_load(updated)
@@ -911,8 +924,8 @@ def test_apply_calendar_refresh_output_still_parses_as_yaml():
 # spec008 §8 Phase 2 exit gate, verbatim: "a config edited by the tool differs
 # from a hand-edit only in the dates added." This diffs the tool's output
 # against the actual config/fomc.yml on disk and asserts the only lines that
-# differ are the inserted meeting and the bumped last_verified line -- every
-# comment, every other field, survives untouched.
+# differ are the inserted meeting, verification date and scraper provenance;
+# comments and other fields survive untouched.
 
 
 def test_apply_calendar_refresh_golden_against_the_real_config():
@@ -931,8 +944,16 @@ def test_apply_calendar_refresh_golden_against_the_real_config():
     added = [line for line in new_lines if line not in orig_lines]
     removed = [line for line in orig_lines if line not in new_lines]
 
-    assert sorted(added) == sorted(['  - "2028-03-14"', "  last_verified: 2026-09-22"])
-    assert removed == [old_last_verified_line]
+    old_verified_by = next(
+        line for line in orig_lines if line.strip().startswith("verified_by:")
+    )
+    expected_added = ['  - "2028-03-14"', "  last_verified: 2026-09-22"]
+    expected_removed = [old_last_verified_line]
+    if old_verified_by.strip() != "verified_by: scraper":
+        expected_added.append("  verified_by: scraper")
+        expected_removed.append(old_verified_by)
+    assert sorted(added) == sorted(expected_added)
+    assert sorted(removed) == sorted(expected_removed)
 
     # and it still has to actually load
     import yaml
@@ -940,3 +961,61 @@ def test_apply_calendar_refresh_golden_against_the_real_config():
     parsed = yaml.safe_load(updated)
     assert "2028-03-14" in parsed["meeting_dates"]
     assert parsed["meeting_dates"] == sorted(parsed["meeting_dates"])
+
+
+def test_strategy_only_meeting_is_not_a_rate_decision():
+    html = """<h3>2027 FOMC Meetings</h3>
+    <div>September</div><div>14-15</div>
+    <div>October</div><div>26-27</div><div>Monetary Policy Strategy Meeting</div>
+    <div>November</div><div>16-17</div>"""
+    dates = {
+        meeting.decision_date.isoformat()
+        for meeting in parse_fomc_calendar(html, warn=False)
+    }
+    assert dates == {"2027-09-15", "2027-11-17"}
+
+
+@pytest.mark.parametrize(
+    "prefix",
+    [
+        "",
+        "<div>October</div><div>26-27</div><div>Unrelated text</div>",
+        "<div>November</div><div>16-17</div><h3>2028 FOMC Meetings</h3>",
+    ],
+    ids=["orphan", "separated", "new-year"],
+)
+def test_unattached_strategy_label_refuses_to_guess(prefix):
+    html = (
+        "<h3>2027 FOMC Meetings</h3>"
+        + prefix
+        + "<div>Monetary Policy Strategy Meeting</div>"
+    )
+    with pytest.raises(FOMCScrapeError, match="strategy-only label"):
+        parse_fomc_calendar(html, warn=False)
+
+
+def test_revised_2027_calendar_has_seven_decisions_and_the_2028_notice():
+    # Federal Reserve revised schedule, November 12, 2026:
+    # https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm
+    html = """<h3>2027 FOMC Meetings</h3>
+    <div>January</div><div>26-27</div>
+    <div>March</div><div>16-17</div>
+    <div>April</div><div>27-28</div>
+    <div>June</div><div>8-9</div>
+    <div>July</div><div>27-28</div>
+    <div>September</div><div>14-15</div>
+    <div>October</div><div>26-27</div><div>Monetary Policy Strategy Meeting</div>
+    <div>November</div><div>16-17</div>
+    <p>Note: A two-day meeting is scheduled for January 25-26, 2028.</p>"""
+    meetings = parse_fomc_calendar(html, warn=False)
+    assert [m.decision_date.isoformat() for m in meetings] == [
+        "2027-01-27",
+        "2027-03-17",
+        "2027-04-28",
+        "2027-06-09",
+        "2027-07-28",
+        "2027-09-15",
+        "2027-11-17",
+        "2028-01-26",
+    ]
+    assert meetings[-1].from_advance_notice

@@ -4,8 +4,8 @@
 the separate scheduled proposal workflow is described in
 [`specs/spec008`](../../specs/spec008/README.md).
 **Owner:** pipeline / governance
-Last verified: 2026-11-04 (CLI default and managed refresh implementation;
-no live Fed call was made for this change).
+Last verified: 2026-12-05 (revised 2027 policy-decision calendar and live parse;
+see section 13 for the current correction).
 **Consumes:** <https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm>
 **Produces:** the `meeting_dates` block of [`config/fomc.yml`](../../config/fomc.yml)
 **Code:** `src/fred_pipeline/catalogs/fomc_calendar.py` (pure parser +
@@ -461,3 +461,37 @@ Verified against the live Fed page on a scratch copy of the config with its
 last two meetings removed: it restored both (2027-12-08, 2028-01-26). With the
 network deliberately broken it left the file byte-identical and reported a
 warning.
+
+## 13. Reviewed 2027 policy-decision correction (2026-12-05)
+
+The [Fed's revised schedule](https://www.federalreserve.gov/newsevents/pressreleases/monetary20261112a.htm)
+identifies October 26–27, 2027 as a strategy-only meeting and omits the former
+December 7–8 meeting. The policy-decision calendar therefore excludes
+`2027-10-27` and `2027-12-08`, while retaining November 17 and the January 26,
+2028 advance notice. This is an explicitly reviewed configuration correction.
+Automatic refresh still preserves dates absent upstream and reports drift;
+its deletion safeguard has not been weakened.
+
+The parser now associates a separate strategy-only label with only the
+immediately preceding parsed meeting in the same year panel. An orphaned,
+separated or cross-year label fails explicitly. Regression tests cover the
+seven 2027 decisions, advance notice, valid policy meetings around the strategy
+meeting and ambiguous labels. The provenance golden test permits the existing
+refresh helper to change manual verification back to scraper verification.
+
+Three regressions failed against the old parser. The corrected full suite
+passed 2,341 tests with 21 optional skips and 18 existing deprecation warnings.
+A fresh live capture parsed exactly the seven revised 2027 decision dates and
+had no future drift or missing advance notice against the corrected config.
+Source HTML, hashes and deployment evidence are retained locally under the
+Git-ignored `data/operations/fomc_macro_2026-12-05/` directory.
+
+The standalone macOS runtime uses a separate source/config copy. Update its
+parser, calendar and funding health definition only after all jobs drain;
+retain file hashes and rollback copies before restarting its two services.
+Qualify a bounded incremental funding run with FOMC refresh and Gold enabled,
+then require successful persisted reconciliation and health with all four
+funding Gold relations. The daily `macro_daily` schedule must remain stopped
+until those checks pass. Preserve stopped ECB/Power BI automation and the
+existing pricing policy. Stopping `macro_daily` is the immediate scheduling
+rollback; file rollback uses the retained copies while the runtime is drained.

@@ -6,22 +6,20 @@ below. Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Prepared the operational handoff for commit, documenting the standalone Mac runtime, completed macro/Gold and funding checks, and the proposed FOMC correction awaiting owner review.
-Stopping point: The macro job returned partial due to the FOMC warning; the daily schedule remains stopped pending review. Power BI sensors and ECB schedules remain stopped. Provider keys previously appeared in session tool output and were not changed.
+Work performed: Reviewed the proposed FOMC correction against the Fed announcement and current calendar, corrected strategy-only parsing and the two obsolete configured policy dates, and qualified the source change; recurring macro freshness operations remain the highest priority.
+Stopping point: The corrected source passes regression and live-calendar checks. The runtime is drained but still has the prior parser/calendar and narrower funding health definition; daily macro scheduling remains stopped until deployment and the live qualification chain pass. ECB/Power BI automation and pricing policies are unchanged.
 Highest priority: Establish recurring macro freshness operations
-Next pickup: Obtain the owner decision on the proposed FOMC correction; if approved, integrate and qualify it, load expanded health checks into the drained runtime, rerun necessary checks and enable the 07:00 New York macro schedule only after acceptance. Preserve ECB schedules and pricing policies.
-Verification: For this checkpoint git diff --check passed. Earlier live source-run, funding reconciliation, health, service restart, notification and isolated parser evidence is carried forward from the preceding checkpoint; those checks were not repeated.
+Next pickup: Back up and deploy the three reviewed runtime files, restart the drained services, verify FOMC refresh and a bounded macro/Gold to persisted reconciliation to expanded health chain, then enable only the 07:00 America/New_York macro schedule if all acceptance checks pass.
+Verification: Three regressions reproduced the old parser failure. The corrected full suite passed 2,341 tests with 21 optional skips and 18 existing warnings in 256.38 seconds. A fresh live Fed capture matched the seven 2027 policy-decision dates and corrected future config exactly, preserving the January 2028 notice. Read-only runtime inspection found zero active jobs and confirmed deployed file drift; deployment and scheduler activation have not yet occurred.
 
 ## Next up
 
 1. Establish recurring macro freshness operations
-   Complete the supervised macro/Gold run and verify persisted reconciliation
-   and health. Drain work before updating the separate runtime from this
-   reviewed source and loading the expanded funding/calendar checks. Qualify
-   missed-run response before activating the 07:00 New York daily schedule;
-   preserve stopped ECB/Power BI automation and current pricing policy. See the
-   [funding recovery](handoffs/funding_freshness_2026-12-04.md) and
-   [Dagster runbook](deployment/dagster_runbook.md).
+   Deploy the [qualified FOMC correction](handoffs/fomc_calendar_scraper.md#13-reviewed-2027-policy-decision-correction-2026-12-05)
+   and expanded funding health definition into the drained standalone runtime.
+   Require successful FOMC refresh, macro/Gold, persisted reconciliation and
+   funding/calendar health before enabling the 07:00 New York schedule.
+   Preserve stopped ECB/Power BI automation and current pricing policy.
 2. Review the New York business-day freshness contract
    Preserve the newly merged feed's actual source/capture/build dates and
    generation fences. Review consumer 0055's calendars, value dates,
@@ -44,25 +42,37 @@ Verification: For this checkpoint git diff --check passed. Earlier live source-r
 <!-- handoff-context:start -->
 {
   "changed_paths": [
-    "docs/handoff.md"
+    "config/fomc.yml",
+    "docs/handoff.md",
+    "docs/handoffs/fomc_calendar_scraper.md",
+    "src/fred_pipeline/catalogs/fomc_calendar.py",
+    "tests/test_fomc_calendar_scraper.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "a938d1fbe993a52527fbac3d2c03845b57efb8f8",
-  "project_digest": "40af56c8350ee2b1f8f16970eae210e51006298dd4e1c632562cacc8d446b06f",
+  "prior_head": "526a32567c980b1988aab88ad335b79b91e3066b",
+  "project_digest": "3187b1ff82ad8766cf2a06b149ec06be7a9fda9a4682d3224f570f6fd245b6c3",
   "recent_commits": [
+    "526a32567c980b1988aab88ad335b79b91e3066b docs: record macro runtime qualification",
     "a938d1fbe993a52527fbac3d2c03845b57efb8f8 feat: add standalone macOS provisioning and monitoring",
     "d04ca822bc3dc4939d956b8953e8ad5542c8c1ab feat: add macro scheduling and macOS recovery tools",
     "b2209198f26893580d048466b6866665bd228675 feat(economics): publish reviewed thirteen-series solve feed (#120)",
-    "54780ce36c98082713741a462354bf9f29052db1 perf: record rejected rolling candidate (#119)",
-    "72eeb181dda46acef737d6b0fdd0edc4e1b8d083 perf: profile historical Gold revision throughput (#118)"
+    "54780ce36c98082713741a462354bf9f29052db1 perf: record rejected rolling candidate (#119)"
   ],
-  "reviewed_digest": "8fd55cae69d8441ca3e3ba22dcbcbe02fd017f708e75d0d1b4047f9626a2d9d6",
+  "reviewed_digest": "f2ef9725b212dec66405f125b0e653cab85785ccb5de65b2801108dca9c33425",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-12-05T16:16:46Z | fomc-correction-qualified
+
+Work performed: Reviewed the proposed FOMC correction against the Fed announcement and current calendar, corrected strategy-only parsing and the two obsolete configured policy dates, and qualified the source change; recurring macro freshness operations remain the highest priority.
+Stopping point: The corrected source passes regression and live-calendar checks. The runtime is drained but still has the prior parser/calendar and narrower funding health definition; daily macro scheduling remains stopped until deployment and the live qualification chain pass. ECB/Power BI automation and pricing policies are unchanged.
+Highest priority: Establish recurring macro freshness operations
+Next pickup: Back up and deploy the three reviewed runtime files, restart the drained services, verify FOMC refresh and a bounded macro/Gold to persisted reconciliation to expanded health chain, then enable only the 07:00 America/New_York macro schedule if all acceptance checks pass.
+Verification: Three regressions reproduced the old parser failure. The corrected full suite passed 2,341 tests with 21 optional skips and 18 existing warnings in 256.38 seconds. A fresh live Fed capture matched the seven 2027 policy-decision dates and corrected future config exactly, preserving the January 2028 notice. Read-only runtime inspection found zero active jobs and confirmed deployed file drift; deployment and scheduler activation have not yet occurred.
 
 ### Checkpoint 2026-12-05T15:38:08Z | macro-review-handoff-commit
 
