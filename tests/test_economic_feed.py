@@ -219,7 +219,10 @@ def test_AC_003_safe_pipeline_audit_and_logs_exclude_raw_errors(
         {"SOFR": observations_payload},
         errors={"SOFR": FredAPIError("https://source.invalid/?api_key=" + marker)},
     )
-    warehouse = LocalWarehouse(str(tmp_path / "safe-errors.db"))
+    warehouse = LocalWarehouse(
+        PipelineConfig(fred_api_key="test", notify_on="never"),
+        db_path=str(tmp_path / "safe-errors.db"),
+    )
     pipeline = FredPipeline(
         PipelineConfig(fred_api_key="test", notify_on="never"),
         client=client,

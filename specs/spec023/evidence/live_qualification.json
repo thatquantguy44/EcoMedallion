@@ -1,0 +1,293 @@
+{
+  "preflight": {
+    "relation": {
+      "estimated_events": 35527036,
+      "total_bytes": 17093517312
+    },
+    "indexes": [
+      {
+        "name": "fred_observation_history_pkey",
+        "valid": true,
+        "ready": true,
+        "definition": "CREATE UNIQUE INDEX fred_observation_history_pkey ON silver.fred_observation_history USING btree (observation_event_id)",
+        "bytes": 4607967232
+      }
+    ],
+    "progress": {
+      "builds": 0
+    },
+    "activity": {
+      "active": 0,
+      "long_transactions": 0
+    },
+    "legacy": {
+      "rows": 13,
+      "digest": "5e37fb559cbeb3cc9d22b28e3548f8ef"
+    },
+    "history_capture_table_exists": false,
+    "scoped_plan": [
+      {
+        "Plan": {
+          "Node Type": "Limit",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 1000.03,
+          "Total Cost": 1910208.95,
+          "Plan Rows": 1,
+          "Plan Width": 229,
+          "Plans": [
+            {
+              "Node Type": "Gather",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Startup Cost": 1000.03,
+              "Total Cost": 1910208.95,
+              "Plan Rows": 1,
+              "Plan Width": 229,
+              "Workers Planned": 2,
+              "Single Copy": false,
+              "Plans": [
+                {
+                  "Node Type": "Seq Scan",
+                  "Parent Relationship": "Outer",
+                  "Parallel Aware": true,
+                  "Async Capable": false,
+                  "Relation Name": "fred_observation_history",
+                  "Alias": "fred_observation_history",
+                  "Startup Cost": 0.03,
+                  "Total Cost": 1909208.84,
+                  "Plan Rows": 1,
+                  "Plan Width": 229,
+                  "Filter": "((series_id = ANY ('{OBFR,SOFR}'::text[])) AND (observation_date >= '2026-11-29'::text) AND (observation_date <= '2026-12-06'::text) AND (source = 'fred'::text) AND (series_id = ANY ('{SOFR,OBFR,SOFR30DAYAVG,SOFR90DAYAVG,SOFR180DAYAVG,BAMLC0A0CM,BAMLC0A3CA,BAMLC0A4CBBB,BAMLH0A0HYM2,T10Y2Y,T10Y3M,DCPF3M,DTB3}'::text[])))"
+                }
+              ]
+            }
+          ]
+        },
+        "JIT": {
+          "Functions": 5,
+          "Options": {
+            "Inlining": true,
+            "Optimization": true,
+            "Expressions": true,
+            "Deforming": true
+          }
+        }
+      }
+    ],
+    "operation": "preflight",
+    "status": "passed",
+    "checked_at_utc": "2026-12-06T17:06:22.276971+00:00",
+    "elapsed_seconds": 0.25
+  },
+  "index": {
+    "ddl_sha256": "b3e0ec5762d901cceeac3f05f14e64a1f7f65bdc0352ee94c1ee47af620ba1f7",
+    "outside_transaction": true,
+    "operation": "index",
+    "status": "passed",
+    "checked_at_utc": "2026-12-06T17:07:08.856772+00:00",
+    "elapsed_seconds": 24.095
+  },
+  "postindex": {
+    "relation": {
+      "estimated_events": 36949920,
+      "total_bytes": 17096056832
+    },
+    "indexes": [
+      {
+        "name": "fred_observation_history_pkey",
+        "valid": true,
+        "ready": true,
+        "definition": "CREATE UNIQUE INDEX fred_observation_history_pkey ON silver.fred_observation_history USING btree (observation_event_id)",
+        "bytes": 4607967232
+      },
+      {
+        "name": "ix_economic_history_series_date",
+        "valid": true,
+        "ready": true,
+        "definition": "CREATE INDEX ix_economic_history_series_date ON silver.fred_observation_history USING btree (series_id, observation_date) WHERE ((source = 'fred'::text) AND (series_id = ANY (ARRAY['SOFR'::text, 'OBFR'::text, 'SOFR30DAYAVG'::text, 'SOFR90DAYAVG'::text, 'SOFR180DAYAVG'::text, 'BAMLC0A0CM'::text, 'BAMLC0A3CA'::text, 'BAMLC0A4CBBB'::text, 'BAMLH0A0HYM2'::text, 'T10Y2Y'::text, 'T10Y3M'::text, 'DCPF3M'::text, 'DTB3'::text])))",
+        "bytes": 2539520
+      }
+    ],
+    "progress": {
+      "builds": 0
+    },
+    "activity": {
+      "active": 0,
+      "long_transactions": 0
+    },
+    "legacy": {
+      "rows": 13,
+      "digest": "5e37fb559cbeb3cc9d22b28e3548f8ef"
+    },
+    "history_capture_table_exists": false,
+    "scoped_plan": [
+      {
+        "Plan": {
+          "Node Type": "Limit",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 0.42,
+          "Total Cost": 12.87,
+          "Plan Rows": 1,
+          "Plan Width": 229,
+          "Plans": [
+            {
+              "Node Type": "Index Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Scan Direction": "Forward",
+              "Index Name": "ix_economic_history_series_date",
+              "Relation Name": "fred_observation_history",
+              "Alias": "fred_observation_history",
+              "Startup Cost": 0.42,
+              "Total Cost": 12.87,
+              "Plan Rows": 1,
+              "Plan Width": 229,
+              "Index Cond": "((series_id = ANY ('{OBFR,SOFR}'::text[])) AND (observation_date >= '2026-11-29'::text) AND (observation_date <= '2026-12-06'::text))"
+            }
+          ]
+        }
+      }
+    ],
+    "operation": "postindex",
+    "status": "passed",
+    "checked_at_utc": "2026-12-06T17:07:27.836774+00:00",
+    "elapsed_seconds": 0.113
+  },
+  "refresh": {
+    "selection_at": "2026-12-06T17:07:44.132279Z",
+    "capture_hash": "22209a75110696a36934a7c989b5d0a279a0b935432678d93dc6b10608d6282d",
+    "requested_series": [
+      "OBFR",
+      "SOFR"
+    ],
+    "audit_run_id": "63f1b3d0fd864f378de8d48092dff592",
+    "events": 8,
+    "operation": "refresh",
+    "status": "passed",
+    "checked_at_utc": "2026-12-06T17:07:44.146421+00:00",
+    "elapsed_seconds": 4.097
+  },
+  "final": {
+    "relation": {
+      "estimated_events": 36949920,
+      "total_bytes": 17096056832
+    },
+    "indexes": [
+      {
+        "name": "fred_observation_history_pkey",
+        "valid": true,
+        "ready": true,
+        "definition": "CREATE UNIQUE INDEX fred_observation_history_pkey ON silver.fred_observation_history USING btree (observation_event_id)",
+        "bytes": 4607967232
+      },
+      {
+        "name": "ix_economic_history_series_date",
+        "valid": true,
+        "ready": true,
+        "definition": "CREATE INDEX ix_economic_history_series_date ON silver.fred_observation_history USING btree (series_id, observation_date) WHERE ((source = 'fred'::text) AND (series_id = ANY (ARRAY['SOFR'::text, 'OBFR'::text, 'SOFR30DAYAVG'::text, 'SOFR90DAYAVG'::text, 'SOFR180DAYAVG'::text, 'BAMLC0A0CM'::text, 'BAMLC0A3CA'::text, 'BAMLC0A4CBBB'::text, 'BAMLH0A0HYM2'::text, 'T10Y2Y'::text, 'T10Y3M'::text, 'DCPF3M'::text, 'DTB3'::text])))",
+        "bytes": 2539520
+      }
+    ],
+    "progress": {
+      "builds": 0
+    },
+    "activity": {
+      "active": 0,
+      "long_transactions": 0
+    },
+    "legacy": {
+      "rows": 13,
+      "digest": "5e37fb559cbeb3cc9d22b28e3548f8ef"
+    },
+    "history_capture_table_exists": true,
+    "scoped_plan": [
+      {
+        "Plan": {
+          "Node Type": "Limit",
+          "Parallel Aware": false,
+          "Async Capable": false,
+          "Startup Cost": 0.42,
+          "Total Cost": 12.87,
+          "Plan Rows": 1,
+          "Plan Width": 229,
+          "Plans": [
+            {
+              "Node Type": "Index Scan",
+              "Parent Relationship": "Outer",
+              "Parallel Aware": false,
+              "Async Capable": false,
+              "Scan Direction": "Forward",
+              "Index Name": "ix_economic_history_series_date",
+              "Relation Name": "fred_observation_history",
+              "Alias": "fred_observation_history",
+              "Startup Cost": 0.42,
+              "Total Cost": 12.87,
+              "Plan Rows": 1,
+              "Plan Width": 229,
+              "Index Cond": "((series_id = ANY ('{OBFR,SOFR}'::text[])) AND (observation_date >= '2026-11-29'::text) AND (observation_date <= '2026-12-06'::text))"
+            }
+          ]
+        }
+      }
+    ],
+    "audit": {
+      "run_id": "63f1b3d0fd864f378de8d48092dff592",
+      "triggered_by": "economic-history-refresh",
+      "status": "succeeded",
+      "started_at": "2026-12-06T17:07:41.699667+00:00",
+      "ended_at": "2026-12-06T17:07:44.117256+00:00",
+      "series_total": 2,
+      "series_succeeded": 2,
+      "series_failed": 0
+    },
+    "complete_event_set_reconciled": 8,
+    "capture_hash_after_rollback": "22209a75110696a36934a7c989b5d0a279a0b935432678d93dc6b10608d6282d",
+    "legacy_unchanged": true,
+    "operation": "final",
+    "status": "passed",
+    "checked_at_utc": "2026-12-06T17:09:34.039230+00:00",
+    "elapsed_seconds": 0.088
+  },
+  "scope": {
+    "spec": "spec023",
+    "consumer_spec": "0055-new-york-economic-freshness",
+    "required_series": [
+      "OBFR",
+      "SOFR"
+    ],
+    "source_entrypoint": "fred_pipeline.economic_history.refresh_history",
+    "notifications": "disabled",
+    "policy_activation": false,
+    "qualification_book_solved": false,
+    "production_margins_approved": false,
+    "approval_reference": "User instruction on 2026-12-06: Commit and push, then start working this slice; described slice included the reviewed concurrent partial index and live capture/rollback."
+  },
+  "rollback": {
+    "test": "tests/test_economic_history.py::test_AC_003_live_capture_failure_preserves_previous_complete_payload",
+    "result": "1 passed",
+    "elapsed_seconds": 0.1,
+    "injected_failure": "after DELETE, before INSERT",
+    "accepted_capture_hash_unchanged": "22209a75110696a36934a7c989b5d0a279a0b935432678d93dc6b10608d6282d"
+  },
+  "verification": {
+    "source_full_suite": {
+      "passed": 2347,
+      "skipped": 22,
+      "warnings": 18,
+      "elapsed_seconds": 203.12
+    },
+    "source_focused_suite": {
+      "passed": 50,
+      "skipped": 2
+    },
+    "consumer_unit_suite": {
+      "passed": 1052
+    },
+    "ruff_and_required_formatting": "passed",
+    "source_full_suite_environment": "local socket access enabled for HTTP/SMTP fixtures and isolated PostgreSQL tests"
+  }
+}

@@ -6,21 +6,21 @@ below. Workflow: [checkpoint guide](development/handoff_checkpoints.md).
 
 ## Current state
 
-Work performed: Prepared the user-authorized feature delivery of spec022: complete thirteen-series economic feed, missing average manifests, actual UTC build metadata, guarded source revisions, audited publication, safe errors and rollback evidence. Reviewed the staged tree and synchronized the checkpoint before commit and push.
-Stopping point: This checkpoint delivers the verified source slice on fix/ibal-economic-feed. The thirteen-series refresh succeeded, but current pricing admission still follows the existing one-day UTC rule. The consumer's New York business-day proposal remains a draft for user/source-owner review; no policy or production pricing activation is included.
-Highest priority: Review the New York business-day freshness contract
-Next pickup: Review consumer 0055's calendars, value dates, proposed ingestion deadlines and absolute-age guard before authorizing implementation. Keep actual observation/availability/build dates and generation fences; manual refresh and rollback are documented in docs/development/economic_solve_feed.md.
-Verification: Prior implementation evidence is unchanged: 2,321 full-suite tests passed with 21 optional skips and 18 existing warnings; 35 subsequent focused feed/client tests passed and the separately enabled live rollback test passed. Thirteen real quotes, source metadata and cohort hash reconciled in the consumer. Remote refs were fetched; staged whitespace and checkpoint validation passed before this delivery checkpoint update. Commit/push hooks and remote-head equality will verify publication. Hosted CI, production pricing and new-policy activation remain unverified or unapproved.
+Work performed: Implemented spec023's separate bounded complete-history capture, audited explicit-subset refresh, provider/capture revision semantics, safe errors and atomic publication. Resolved the reviewed ordering/ambiguity findings and required formatter output. Under the user's 2026-12-06 requested qualification slice, restored the stopped local Docker warehouse, built the reviewed concurrent partial index, published eight SOFR/OBFR events and recorded successful source/consumer reconciliation and live rollback evidence.
+Stopping point: The enclosing commit delivers the companion implementation and bounded overnight qualification on feat/ibal-economic-history from merged PR #120/main b2209198f26893580d048466b6866665bd228675. Capture cutoff is 2026-12-06T17:07:44.132279Z; audit 63f1b3d0fd864f378de8d48092dff592 has two succeeded and zero failed. The separate v1 feed is unchanged. Factor calendars, qualification-book terms and activation remain outside this delivery.
+Highest priority: Review factor calendars and qualification-book terms
+Next pickup: Coordinate the user's separate consumer 0055 decisions on the bounded factor-calendar proposal and real-series/SIM-book contract terms. Keep the approved overnight policy explicit, capture a fresh exact cutoff for any later solve, and preserve the current UTC default. Use specs/spec023/evidence/live_qualification.json and docs/development/economic_solve_feed.md for source evidence and manual capture/rollback procedures.
+Verification: Fifty focused source history/feed tests pass with two optional live skips in the ordinary invocation; the separately enabled actual PostgreSQL failure-after-delete rollback test passes. The 24.095-second concurrent index build is valid/ready and used by EXPLAIN. All eight retained event identities/hashes reconcile, both selected immutable rates pass consumer verification and the thirteen-row legacy fingerprint is unchanged. Targeted Ruff/formatting and whitespace pass. The full source suite passes 2,347 tests with 22 optional skips and 18 existing deprecation warnings after enabling the local socket access required by fixtures; the earlier sandbox run had only denied socket-fixture failures/errors. Consumer implementation 41ce714 is pushed with 1,052 unit tests passing. Four independent integration review rounds resolved all reported findings; this live evidence is not an additional review. No factor-calendar approval, book solve, margins or production activation is claimed.
 
 ## Next up
 
-1. Review the New York business-day freshness contract
-   Owner: user, consumer contributor and source owner. Approve source calendars,
-   value-date conventions, ingestion deadlines and absolute-age limits before any
-   opt-in policy implementation or activation; retain the existing UTC guard meanwhile.
+1. Review factor calendars and qualification-book terms
+   Owner: user and consumer contributor. Review the bounded source-specific calendar
+   proposal and separately agree the qualification-book inputs before extending live
+   factor admission or running a book; retain exact cutoff and explicit approval scope.
 2. Improve historical Gold revision throughput
    Preserve the retained runtime and existing performance gates; resume the prior
-   benchmark pickup after this user-directed feed slice.
+   benchmark pickup after this user-directed economic qualification work.
 3. Verify representative production-volume latency and memory
    Retain existing source, clone, index, WAL and temporary-capacity requirements.
 4. Resolve backend readiness and deferred hosted verification
@@ -31,37 +31,40 @@ Verification: Prior implementation evidence is unchanged: 2,321 full-suite tests
 <!-- handoff-context:start -->
 {
   "changed_paths": [
-    "README.md",
-    "config/economic_solve_series.yml",
     "docs/development/economic_solve_feed.md",
     "docs/handoff.md",
-    "manifests/fed_funding.yml",
-    "specs/spec022/README.md",
-    "specs/spec022/evidence/live_refresh.json",
-    "specs/spec022/verification.md",
-    "src/fred_pipeline/economic_feed.py",
-    "src/fred_pipeline/economic_feed_client.py",
-    "src/fred_pipeline/pipeline.py",
+    "specs/spec023/README.md",
+    "specs/spec023/evidence/live_qualification.json",
+    "specs/spec023/history_index.sql",
+    "src/fred_pipeline/economic_history.py",
     "tests/test_economic_feed.py",
-    "tests/test_economic_feed_client.py"
+    "tests/test_economic_history.py"
   ],
   "master_mode": "100644",
   "mode": "git",
-  "prior_head": "54780ce36c98082713741a462354bf9f29052db1",
-  "project_digest": "6cd7cf62e50c249d52d67e8e92392900aae0cc983528e10eaebbbf284173e5c3",
+  "prior_head": "b2209198f26893580d048466b6866665bd228675",
+  "project_digest": "ce555b4d3847bb1aa42440c8c3828fb866de0275f6dea71736f2ed3806d6cb76",
   "recent_commits": [
+    "b2209198f26893580d048466b6866665bd228675 feat(economics): publish reviewed thirteen-series solve feed (#120)",
     "54780ce36c98082713741a462354bf9f29052db1 perf: record rejected rolling candidate (#119)",
     "72eeb181dda46acef737d6b0fdd0edc4e1b8d083 perf: profile historical Gold revision throughput (#118)",
     "5990ec57c03225b474445923da8668a79672791d perf: reduce Gold refresh work and bound core memory (#117)",
-    "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)",
-    "c3d499f1d016355e649f9920929f96bb3915d91d chore: move worker environment and example to project root (#114)"
+    "78e1ef4d5188d4ddc87a305a28d39b556fb02e4e Validate report readiness and automate checked Gold exports (#115)"
   ],
-  "reviewed_digest": "fde7f7f1cdcc3c8ff420e6720a66742fd84d671256b71c977ca83c0e472ff8ab",
+  "reviewed_digest": "6d52564fa02f9a675c68a4757cff31b35471c78df6ff1427b61883d3e7184a5f",
   "version": 1
 }
 <!-- handoff-context:end -->
 
 ## Checkpoint history
+
+### Checkpoint 2026-12-06T17:12:43Z | economic-history-live-qualification
+
+Work performed: Implemented spec023's separate bounded complete-history capture, audited explicit-subset refresh, provider/capture revision semantics, safe errors and atomic publication. Resolved the reviewed ordering/ambiguity findings and required formatter output. Under the user's 2026-12-06 requested qualification slice, restored the stopped local Docker warehouse, built the reviewed concurrent partial index, published eight SOFR/OBFR events and recorded successful source/consumer reconciliation and live rollback evidence.
+Stopping point: The enclosing commit delivers the companion implementation and bounded overnight qualification on feat/ibal-economic-history from merged PR #120/main b2209198f26893580d048466b6866665bd228675. Capture cutoff is 2026-12-06T17:07:44.132279Z; audit 63f1b3d0fd864f378de8d48092dff592 has two succeeded and zero failed. The separate v1 feed is unchanged. Factor calendars, qualification-book terms and activation remain outside this delivery.
+Highest priority: Review factor calendars and qualification-book terms
+Next pickup: Coordinate the user's separate consumer 0055 decisions on the bounded factor-calendar proposal and real-series/SIM-book contract terms. Keep the approved overnight policy explicit, capture a fresh exact cutoff for any later solve, and preserve the current UTC default. Use specs/spec023/evidence/live_qualification.json and docs/development/economic_solve_feed.md for source evidence and manual capture/rollback procedures.
+Verification: Fifty focused source history/feed tests pass with two optional live skips in the ordinary invocation; the separately enabled actual PostgreSQL failure-after-delete rollback test passes. The 24.095-second concurrent index build is valid/ready and used by EXPLAIN. All eight retained event identities/hashes reconcile, both selected immutable rates pass consumer verification and the thirteen-row legacy fingerprint is unchanged. Targeted Ruff/formatting and whitespace pass. The full source suite passes 2,347 tests with 22 optional skips and 18 existing deprecation warnings after enabling the local socket access required by fixtures; the earlier sandbox run had only denied socket-fixture failures/errors. Consumer implementation 41ce714 is pushed with 1,052 unit tests passing. Four independent integration review rounds resolved all reported findings; this live evidence is not an additional review. No factor-calendar approval, book solve, margins or production activation is claimed.
 
 ### Checkpoint 2026-12-05T04:03:33Z | economic-feed-feature-delivery
 
